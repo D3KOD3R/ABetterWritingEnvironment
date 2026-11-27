@@ -137,8 +137,14 @@ try {
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,true);
  await observer.locator('#telemetry').waitFor();
  if(scenario==='rollover') {
-   await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.router?.completed.length>=1,null,{timeout:260000});
-   await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.lifecycle.lastSample>242*16000,null,{timeout:30000});
+   // Headless/background fake-device delivery is not guaranteed to advance at wall-clock rate.
+   // The production cap remains sample-addressed; this bounded allowance changes only the CASE wait.
+   const deadline=Date.now()+480000;
+   while(!(await page.evaluate(()=>window.__VTT_READ__().view.capture?.router?.completed.length>=1))){
+     const capture=await page.evaluate(()=>window.__VTT_READ__().view.capture);assert.equal(capture.error,'');assert.ok(Date.now()<deadline,'Rollover did not complete within the bounded wall-time allowance');
+     console.log(`Rollover: ${(capture.lifecycle.lastSample/16000).toFixed(1)} captured s; ${((capture.lifecycle.now-capture.lifecycle.armedAt)/1000).toFixed(1)} wall s; queue ${capture.router.queuedBytes} bytes`);await page.waitForTimeout(15000);
+   }
+   await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.lifecycle.lastSample>242*16000,null,{timeout:120000});
    await page.locator('[data-action="dictation-stop"]').click();
  } else {
    await page.waitForFunction(()=>window.__VTT_READ__().speech?.sessions.length===2,null,{timeout:80000});
@@ -185,6 +191,7 @@ try {
  }
  await page.waitForFunction(()=>!window.__VTT_READ__().view.busy);
  const done=await page.evaluate(()=>window.__VTT_READ__());result.capture=done.view.capture;
+ result.totalWallMs=Date.now()-result.armedWallTime;
  assert.equal(done.speech.sessions.length,2);assert.ok(done.text.startsWith('John opened the door.'));assert.ok(done.text.endsWith(' The corridor was empty.'));
  result.diskFiles=(await readdir(path.join(result.project,'assets','audio'))).filter(name=>name.endsWith('.flac'));assert.equal(result.diskFiles.length,2,'No extra idle or empty recording assets');
  const segments=done.view.capture.router.completed;assert.equal(segments.length,2);

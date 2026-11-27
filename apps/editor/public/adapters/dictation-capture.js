@@ -3,7 +3,7 @@ export async function startDictationCapture({ deviceId = "", channel = 0, onFram
   if (!mediaDevices?.getUserMedia || !globalThis.AudioWorkletNode) throw new Error("AudioWorklet microphone capture is unavailable.");
   let stream, context, source, node, stopped = false, resolveStop, stopping;
   let disconnected = false, portClosed = false;
-  const resources = () => ({ tracks: (stream?.getTracks() || []).map(t => ({ kind: t.kind, readyState: t.readyState })), contextState: context?.state || "absent", sourceSampleRate: context?.sampleRate, graphDisconnected: disconnected, workletPortClosed: portClosed, wakeAssertion: "none acquired by this capture service" });
+  const resources = () => ({ tracks: (stream?.getTracks() || []).map(t => ({ kind: t.kind, readyState: t.readyState, muted: t.muted })), contextState: context?.state || "absent", audioContextTimeSeconds: context?.currentTime, sourceSampleRate: context?.sampleRate, graphDisconnected: disconnected, workletPortClosed: portClosed, wakeAssertion: "none acquired by this capture service" });
   const released = async () => {
     source?.disconnect(); node?.disconnect(); disconnected = true;
     stream?.getTracks().forEach((track) => track.stop());
