@@ -157,6 +157,7 @@ try {
  await observer.locator('#refresh').click();await observer.locator('#library button').first().click();
  await observer.waitForFunction(()=>document.querySelector('#asset').textContent.startsWith('SHA-256 verified'));
  await observer.waitForFunction(()=>document.querySelector('#analysis').textContent.includes('result bytes'));
+ await observer.waitForFunction(()=>document.querySelector('#trace').textContent.startsWith('Original production metadata'));
  await observer.locator('#player').evaluate(a=>a.play());await observer.waitForFunction(()=>document.querySelector('#player').currentTime>.2);
  await observer.locator('#player').evaluate(a=>a.pause());
  const paused=await observer.locator('#player').evaluate(a=>a.currentTime);await observer.waitForTimeout(250);assert.equal(await observer.locator('#player').evaluate(a=>a.currentTime),paused);

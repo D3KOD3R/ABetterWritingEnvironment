@@ -12,8 +12,8 @@ export interface SpeechSegmentBoundary {
   endSample?: number;
   sourceStartSample: number;
   sourceSampleRate: number;
-  estimatedOnsetSample: number;
-  confirmationSample: number;
+  estimatedOnsetSample?: number; // Absent at a rollover: ongoing speech has no newly observed onset.
+  confirmationSample?: number;
   preRollSamples: number;
   silenceSeconds: number;
   reason?: "speech-silence" | "sample-cap-rollover" | "explicit-stop" | "speech-inactivity-300s" | "recovery-required";

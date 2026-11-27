@@ -71,6 +71,8 @@ export async function runNarrationListeningLifecycleTest() {
   long.disarm();
   const ranges = continuous.filter(e => e.type === "segment-close").map(e => e.segment);
   assert.equal(ranges.length, 2); assert.equal(ranges[0].endSample, ranges[1].startSample);
+  assert.equal(ranges[1].estimatedOnsetSample,undefined);assert.equal(ranges[1].confirmationSample,undefined);
+  assert.ok(ranges[0].lastSpeechSample<=ranges[0].endSample,'successor speech must not leak into closed-file markers');
   assert.equal(ranges[0].endSample - ranges[0].startSample, 230 * 16000);
   assert.equal(continuous.filter(e => e.type === "audio").reduce((n,e) => n + e.frame.pcm.length, 0), 250 * 16000);
   assert.ok(long.snapshot().decisions.length <= 300);

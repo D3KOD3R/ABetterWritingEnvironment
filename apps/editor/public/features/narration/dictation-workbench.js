@@ -21,6 +21,7 @@ function refreshObservation() {
     text("events", JSON.stringify(l?.events?.map(e => ({ type:e.type, at:e.at, sample:e.sample, reason:e.reason, segment:e.segment && { id:e.segment.id, start:e.segment.startSample, end:e.segment.endSample } })) || [], null, 2));
     const signature = JSON.stringify([snapshot.records.map(r=>r.id), inventory?.measuredAt]);
     if (signature !== lastLibrary) { lastLibrary = signature; renderLibrary(); }
+    if (analysis && selected) drawMarkers();
   } catch (error) { showError(error); }
 }
 function renderLibrary() {
@@ -68,12 +69,15 @@ function analyze() {
 function draw() {
   if (!analysis) return;
   drawAudioAnalysis({ wave: $("wave"), spectrum: $("spectrum"), analysis, rangeStart, rangeLength });
+  drawMarkers(); positionPlayhead();
+}
+function drawMarkers() {
   const m = $("markers").getContext("2d"); m.fillStyle="#08131e"; m.fillRect(0,0,1000,105); m.font="12px monospace";
   const live = snapshot.capture?.lifecycle;
   const segment = snapshot.capture?.router?.completed.find(r=>r.id===selected.record.id);
   const xFor = sample => ((sample-(segment?.startSample || 0))/decoded.sampleRate-rangeStart)*1000/rangeLength;
   if (segment && live?.epoch === selected.record.captureEpoch) {
-    const marks = [[segment.startSample,"pre-roll / file start"],[segment.estimatedOnsetSample,"estimated onset"],[segment.confirmationSample,"VAD confirmed"],[segment.endSample,"segment close"]];
+    const marks = [[segment.startSample,segment.preRollSamples ? "pre-roll / file start" : "rollover / no new onset"],[segment.estimatedOnsetSample,"estimated onset"],[segment.confirmationSample,"VAD confirmed"],[segment.lastSpeechSample,"last confirmed speech"],[segment.endSample,"segment close"]].filter(([sample]) => Number.isFinite(sample));
     for (const [sample,label] of marks) { const x=xFor(sample); if(x<0||x>1000)continue; m.strokeStyle="#ffd385"; m.beginPath();m.moveTo(x,0);m.lineTo(x,105);m.stroke();m.fillStyle="#ffd385";m.fillText(label,Math.min(840,x+4),18+marks.findIndex(v=>v[0]===sample)*16); }
     for (const d of live.decisions) { const x=xFor(d.sample); if(x<0||x>1000)continue; m.fillStyle=d.validSpeech?"#6ee0aa":"#546d81";m.fillRect(x,80,4,d.validSpeech?18:5); }
     text("trace", `Original production metadata: global samples ${segment.startSample}–${segment.endSample}; pre-roll ${segment.preRollSamples} samples; ${segment.reason}. Decisions sampled every 200 ms, last 60 s only; ${live.traceDropped} old trace items evicted. Missing historical decisions are not reconstructed. Idle gaps between files are unrecorded.`);

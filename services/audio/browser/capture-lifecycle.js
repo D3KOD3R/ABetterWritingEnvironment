@@ -61,7 +61,7 @@ export function createCaptureLifecycle({ epoch, destination, silenceSeconds = 5,
     if (segment && lastNow - lastSpeech >= silenceSeconds * 1000 && !confirming) close("speech-silence");
   }
   function begin(start, confirmationSample, estimatedOnsetSample) {
-    segment = { id: `${epoch}:${++number}`, epoch, destination: { ...destination }, startSample: start, sourceStartSample: Math.ceil(start * sourceRate / CAPTURE_RATE), sourceSampleRate: sourceRate, confirmationSample, estimatedOnsetSample, silenceSeconds, preRollSamples: confirmationSample - start };
+    segment = { id: `${epoch}:${++number}`, epoch, destination: { ...destination }, startSample: start, sourceStartSample: Math.ceil(start * sourceRate / CAPTURE_RATE), sourceSampleRate: sourceRate, confirmationSample, estimatedOnsetSample, silenceSeconds, preRollSamples: confirmationSample === undefined ? 0 : confirmationSample - start };
     transition("segment-start", { segment: { ...segment } });
   }
   function audio(frame) {
@@ -77,13 +77,14 @@ export function createCaptureLifecycle({ epoch, destination, silenceSeconds = 5,
       if (frame.startSample !== lastEnd || frame.endSample !== frame.startSample + frame.pcm.length || (sourceRate && frame.sourceSampleRate !== sourceRate)) throw new Error("Capture epoch audio is discontinuous.");
       sourceRate = frame.sourceSampleRate;
       ring.append(frame.pcm, frame.startSample);
+      // The next frame's speech decision belongs to the successor, not the closed file.
+      // A rollover is an exact file boundary; it supplies no new onset/confirmation observation.
+      if (segment && frame.endSample - segment.startSample > maxSegmentSamples) { close("sample-cap-rollover"); begin(frame.startSample); }
       if (decision.speech) { if (!speechRun) { onset = frame.startSample; candidateAt = time; } speechRun++; } else speechRun = 0;
       const validSpeech = speechRun >= SPEECH_CONFIRM_FRAMES;
       if (validSpeech) { lastSpeech = time; lastSpeechSample = frame.endSample; }
       lastDecision = { ...decision, validSpeech, sample: frame.endSample, at: time };
       if (time - decisionAt >= 200) { if (decisions.length === 300) { decisions.shift(); traceDropped++; } decisions.push(lastDecision); decisionAt = time; }
-      // Rollover uses the next exact sample, never overlapping pre-roll from the preceding segment.
-      if (segment && frame.endSample - segment.startSample > maxSegmentSamples) { close("sample-cap-rollover"); begin(frame.startSample, frame.startSample, frame.startSample); }
       lastEnd = frame.endSample;
       if (!segment && validSpeech) {
         const pre = ring.snapshot(lastClosedEnd);
