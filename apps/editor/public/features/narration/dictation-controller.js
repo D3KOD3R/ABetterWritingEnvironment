@@ -9,7 +9,7 @@ import { renderDictationPanel, renderDictationModels, renderDictationSettings, r
 export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript, listeningFactory = startListeningSession }) {
   const view = state.dictationView = { status: "Stopped", events: [], models: [], devices: [], deviceId: "", channel: 0, saveRecording: false, active: false, busy: false, sampleCount: 0, pending: null };
   let cancelStart = false, captureFailure = "", starting, listening, testOwner;
-  let capture, stopping, originalRoot, poll, playbackUrl, lastPaint = 0, lastPhase = "";
+  let capture, stopping, originalRoot, poll, playbackUrl, lastPhase = "";
   let importOperation, importAbort;
   let readinessSignature = "";
   function trace(event, context = {}) { log?.info("dictation", event, event, context); }
@@ -104,8 +104,10 @@ export function createDictationController({ state, persistence, mediaService, re
       : live?.events.at(-1)?.reason === "speech-inactivity-300s" ? "Microphone off after five minutes without speech. Click Record to reactivate."
       : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
     if (!view.armed && !pipeline?.queueSegments && snapshot.resources.contextState === "closed") manuscript?.finish();
-    const phase = JSON.stringify([view.armed, view.recording, view.finalizing, view.recovery, view.active, pipeline?.queueSegments]);
-    if (phase !== lastPhase || performance.now() - lastPaint > 250) { lastPhase = phase; lastPaint = performance.now(); panel(); }
+    const phase = JSON.stringify([view.armed, view.recording, view.finalizing, view.recovery, view.active, pipeline?.queueSegments, view.status]);
+    // Ordinary controls have no frame telemetry. Replacing them on every sampled snapshot
+    // starves clicks/focus during sustained speech; the detached observer owns periodic measurements.
+    if (phase !== lastPhase) { lastPhase = phase; panel(); }
   }
   function start(test = false) {
     const operation = beginStart(test); starting = operation;

@@ -43,4 +43,16 @@ export async function runNarrationDictationJournalTest() {
   assert.equal(completed.record.sampleCount, 4000); assert.equal(released, 1); assert.equal(engine.isActive(), false);
   const unavailable = await probeDictationRuntime("abe-definitely-missing-python-runtime");
   assert.equal(unavailable.ready, false);
+  let providerCalls=0, retainedBytes=0, failedLeaseReleased=0;
+  const failing=createDictationEngine({openAdapter:()=>({ready:Promise.resolve({runtime:'fixture',nativeVersion:1}),request:async()=>{providerCalls++;throw new Error('inference unavailable');},close(){}}),
+    encodeRecording:async pcm=>{retainedBytes=pcm.length;return Buffer.from('fLaC fixture');},verifyRecording:async()=>{},
+  });
+  const failedSession=await failing.start({projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release:()=>{failedLeaseReleased++;}}});
+  const first={...frame,...failedSession};
+  assert.match((await failing.audio(first)).inferenceError,/inference unavailable/);
+  assert.equal((await failing.audio(first)).sampleCount,4000);
+  await failing.audio({...first,sequence:1,startSample:4000,endSample:8000,sourceStartSample:12000,sourceEndSample:24000});
+  const failed=await failing.stop(failedSession.sessionId);
+  assert.equal(providerCalls,1,'drain protected PCM after inference failure without retrying the failed provider');
+  assert.equal(retainedBytes,16000);assert.equal(failed.record.sampleCount,8000);assert.equal(failed.record.status,'failed');assert.equal(failedLeaseReleased,1);
 }

@@ -36,6 +36,19 @@ export async function runNarrationDictationControllerTest() {
     assert.match(renderDictationTransport({ armed: true, active: true }), /is-listening/);
     assert.match(renderDictationTransport({ armed: true, active: true, recording: true }), /is-recording/);
     assert.doesNotMatch(renderDictationTransport({ armed: false, active: false, busy: true }), /is-recording|is-ready/);
+    let observe, replacements = 0;
+    const transport = { set outerHTML(_value) { replacements++; } };
+    document.querySelector = selector => selector === '[data-dictation-transport]' ? transport : null;
+    const steadyState = { ...state, workspace: { project: { id:'project' } } };
+    const steady = createDictationController({ state:steadyState,render(){},isFollowActive:()=>false,inputFactory:()=>({refresh:async()=>{},state:{}}),
+      listeningFactory:async options=>{observe=options.changed;return {isFinished:()=>false};},
+    });
+    Object.assign(steadyState.dictationView,{model:{ready:true},runtime:{ready:true,recordingReady:true},settings:{liveModelId:'model',setupComplete:true},permission:'granted',devices:[{deviceId:'default'}]});
+    await steady.handle('dictation-record',{});
+    const snapshot={lifecycle:{armed:true,phase:'recording'},router:{queueSegments:1,stages:[],completed:[]},resources:{tracks:[{readyState:'live'}],contextState:'running'}};
+    observe(snapshot);const rendered=replacements;
+    for(let i=0;i<100;i++)observe({...snapshot,transportCalls:i});
+    assert.equal(replacements,rendered,'frame telemetry must leave the author’s active Stop control stable');
   } finally {
     if (priorDocument === undefined) delete globalThis.document; else globalThis.document = priorDocument;
     if (priorWindow === undefined) delete globalThis.window; else globalThis.window = priorWindow;

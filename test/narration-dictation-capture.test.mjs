@@ -25,6 +25,11 @@ export async function runNarrationDictationCaptureTest() {
       end = frame.endSample; sourceEnd = frame.sourceEndSample;
     }
     assert.equal(sourceEnd, sampleRate);
+    messages.length=0;
+    const stalled=new Processor({processorOptions:{channel:0}});
+    for(let offset=0;offset<sampleRate*4;offset+=128) if(!stalled.process([[new Float32Array(128)]]))break;
+    assert.equal(messages.filter(m=>m.pcm).length,128,'unacknowledged MessagePort delivery must be bounded');
+    assert.equal(messages.filter(m=>m.error).length,1);assert.equal(stalled.stopped,true);
   }
   const original = globalThis.AudioWorkletNode;
   const originalContext = globalThis.AudioContext;
