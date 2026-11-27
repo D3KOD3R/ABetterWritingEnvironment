@@ -1,5 +1,6 @@
 import { createDictationManuscript } from "./features/narration/dictation-manuscript.js";
 import { createDictationController } from "./features/narration/dictation-controller.js";
+import { createDictationWorkbenchBridge } from "./features/narration/dictation-workbench-bridge.js";
 // Intent: bootstrap and orchestrate the browser editor while refactor slices move feature logic outward.
 import {
   addRecentHighlightCustomColor,
@@ -1559,6 +1560,7 @@ const dictationController = createDictationController({
   state, persistence: projectPersistenceService, mediaService: narrationMediaService, render,
   isFollowActive: () => Boolean(narrationRecordingRuntime),
 });
+window.__ABE_VTT_OBSERVER__ = createDictationWorkbenchBridge({ state, mediaService: narrationMediaService, captureSnapshot: () => state.dictationView.capture || null, run: regressionLogSession });
 const narrationRecordingTranscriptAlignmentService = createNarrationRecordingTranscriptAlignmentService({
   wordTimingProvider: createWhisperCppWordTimingProvider({
     fetchJson: fetchJsonFromDesktopApi,
@@ -2381,9 +2383,14 @@ function wireEvents() {
     }
 
     const { action } = target.dataset;
+    if (action === "open-vtt-workbench") {
+      const observer = window.open(new URL("/vtt-workbench.html", window.location.href), "abe-vtt-workbench");
+      if (observer) observer.focus(); else { state.projectFileStatus = "Allow popups to open the VTT workbench."; renderHeader(); }
+      return;
+    }
     if (action?.startsWith("dictation-")) { await dictationController.handle(action, target); return; }
     // Drain the original capture before any shell action can switch scene/project/workflow.
-    if (dictationController.isActive() && !["toggle-project-settings-menu", "open-keyboard-shortcut-settings", "close-keyboard-shortcut-settings-window", "toggle-console-collapse"].includes(action)) {
+    if (dictationController.isActive() && !["toggle-developer-options-menu", "open-developer-logs", "toggle-project-settings-menu", "open-keyboard-shortcut-settings", "close-keyboard-shortcut-settings-window", "toggle-console-collapse"].includes(action)) {
       try { await dictationController.stop(); } catch { return; }
     }
     if (action) {

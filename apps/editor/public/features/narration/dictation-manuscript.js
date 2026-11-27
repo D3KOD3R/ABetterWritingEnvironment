@@ -10,12 +10,13 @@ export function speechInsertion(text, offset, speech) {
 export function createDictationTextSession({ read, insert, offset }) {
   let expected = read(), cursor = offset;
   const committed = new Set();
+  const eventKey = event => `${event.sessionId || ""}:${event.utteranceId}`;
   if (!Number.isInteger(cursor) || cursor < 0 || cursor > expected.length) throw new Error("Click a valid manuscript insertion point first.");
   return {
     apply(events) {
       if (read() !== expected) throw new Error("Manuscript changed during dictation. Stop and recover the transcript before continuing.");
       for (const event of events) {
-        if (event.status !== "final" || committed.has(event.utteranceId)) continue;
+        if (event.status !== "final" || committed.has(eventKey(event))) continue;
         const addition = speechInsertion(expected, cursor, event.text);
         if (addition) {
           const next = expected.slice(0, cursor) + addition + expected.slice(cursor);
@@ -23,9 +24,9 @@ export function createDictationTextSession({ read, insert, offset }) {
           if (read() !== next) throw new Error("Manuscript insertion was not accepted. Retained audio and transcript remain available.");
           expected = next; cursor += addition.length;
         }
-        committed.add(event.utteranceId);
+        committed.add(eventKey(event));
       }
-      const provisional = events.filter(e => e.status === "partial" && !committed.has(e.utteranceId)).map(e => e.text).join(" ");
+      const provisional = events.filter(e => e.status === "partial" && !committed.has(eventKey(e))).map(e => e.text).join(" ");
       return { cursor, text: expected, provisional: speechInsertion(expected, cursor, provisional) };
     },
   };

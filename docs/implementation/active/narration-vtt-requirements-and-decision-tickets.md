@@ -1,8 +1,14 @@
 # ABE — Voice-to-Text and Speech Architecture
 
-**Status:** Phase 02 bounded native manuscript dictation delivered; developer verification reported, physical microphone and production reliability gates open. Phase 03 plans published. Historical decisions and Phase-0 instructions below are preserved.
+**Status:** Phase 03 implementation authorized and in verification. Phase 02 remains the accepted development baseline; physical microphone and production reliability acceptance remain separate. Historical decisions and Phase-0 instructions below are preserved.
 **Repository:** `D3KOD3R/ABetterWritingEnvironment`  
 **Revision:** 1.3 — 23 November 2026
+
+## Current execution contract — Phase 03 (27 November 2026)
+
+The author's “Proceed with Phase 03 implementation” brief authorizes milestones A–F in [Phase 03](narration-vtt-phase-03.md), including the [engineering workbench](narration-vtt-phase-03-verification-workbench.md). This supersedes the Phase 02 execution heading below for current work. Implement local application-owned VAD, bounded RAM pre-roll, explicit initial arm, automatic segments, shared adjustable silence, 300-second full release, protected audio, native insertion and safe rollover. Use the dedicated VTT branch, supervisor and isolated RUNs; publish verified cohesive commits with normal fast-forward pushes. No automatic deletion, new recovery journal/schema, replacement editor/history, full Follow/refinement/Studio work or Round 2 Decisions 14–18.
+
+Implementation now includes an independent bundled classifier, fixed 500 ms ring, bounded ordered successor queue, 230-second rollover before the 240-second backend cap, shared 1–60 second silence, explicit resource acknowledgements and the read-only workbench. Verification is incremental: the initial 60 ms confirmation admitted synthetic noise; the revised 160 ms confirmation must pass the final fixture/browser runs. A real 300-second Chrome fake-device run passed before this tuning. These are developer results, not physical-device acceptance. The final report will distinguish each ASD/WB gate and retain unresolved editor, receipt, retention, model-library and accessibility work.
 
 ## Phase 02 completion audit — 27 November 2026
 

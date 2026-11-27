@@ -1,6 +1,6 @@
 # VTT Phase 03 addendum — Developer engineering and reliability verification workbench
 
-**Status:** Author-requested implementation-plan addendum; not an implemented feature or a test result.
+**Status:** Implementation authorized by the 27 November Phase 03 brief; developer observer, verified playback and generic analysis are implemented and undergoing controlled verification. Proof-case rows below remain acceptance contracts, not blanket passing results.
 **Date:** 27 November 2026
 **Branch:** `feature/narration-vtt`
 **Parent:** [Phase 03 — Application-owned automatic speech detection](narration-vtt-phase-03.md), initially published at `75a960559cd00203876ba474acd471d78dec3c37`.

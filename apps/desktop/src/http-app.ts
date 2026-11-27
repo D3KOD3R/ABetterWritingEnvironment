@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, lstat, mkdir, open, opendir, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve as resolvePath, sep as pathSeparator } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -294,6 +294,24 @@ export async function createDesktopResponseForRequest(
           if (!(await stat(folder).catch(() => null))?.isDirectory()) throw new Error("No recordings folder yet. Record and save a session first.");
           if (process.platform !== "win32") throw new Error(`Open recordings in your file manager: ${folder}`);
           await new Promise<void>((resolve, reject) => { const child = spawn("explorer.exe", [folder], { windowsHide: true, stdio: "ignore" }); child.once("error", reject); child.once("spawn", () => { child.unref(); resolve(); }); });
+        },
+        async listRecordings(root) {
+          const context = await resolveProjectMediaRequestPath({ activeProjectRoot: root, projectRelativePath: "assets/audio/dictation-inventory-probe.flac" });
+          if (!context.filePath) throw new Error(context.error);
+          const folder = dirname(context.filePath);
+          await requireRealProjectPathContainment(root, folder);
+          const files: any[] = []; let entries = 0, truncated = false;
+          const directory = await opendir(folder).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+          // One authorized directory, bounded enumeration, never follow linked files or create a folder.
+          if (directory) for await (const entry of directory) {
+            if (++entries > 1000) { truncated = true; break; }
+            if (!entry.isFile() || !/\.(flac|wav|mp3|m4a|ogg|webm)$/i.test(entry.name)) continue;
+            const path = join(folder, entry.name); await requireRealProjectPathContainment(root, path);
+            const info = await lstat(path);
+            if (!info.isFile() || info.isSymbolicLink()) continue;
+            files.push({ projectRelativePath: `assets/audio/${entry.name}`, bytes: info.size, modifiedAt: info.mtime.toISOString() });
+          }
+          return { folder, files, fileCount: files.length, bytes: files.reduce((n, f) => n + f.bytes, 0), truncated, measuredAt: new Date().toISOString(), scope: "Regular audio files directly in the authorized assets/audio directory; max 1000 directory entries" };
         },
         async publish(root, result) {
           const recording = result.record.recording;
@@ -1037,6 +1055,14 @@ export async function createDesktopResponseForRequest(
 }
 
 function serveEditorPublicAsset(pathname: string): DesktopHttpResponse | null {
+  // Audio's browser-safe services retain domain ownership; this isolated root exposes no host/source TS files.
+  if (pathname.startsWith("/services/audio/browser/")) {
+    const root = fileURLToPath(new URL("../../../services/audio/browser/", import.meta.url));
+    const file = resolvePath(root, pathname.slice("/services/audio/browser/".length));
+    const rel = relative(root, file), extension = extname(file);
+    if (!rel || rel.startsWith("..") || rel.includes(":") || ![".js", ".wasm"].includes(extension)) return null;
+    try { return extension === ".wasm" ? binaryResponse(200, "application/wasm", readFileSync(file)) : textResponse(200, "text/javascript; charset=utf-8", readFileSync(file, "utf8")); } catch { return null; }
+  }
   // Intent: safely expose editor-public assets without allowing path traversal outside the public root.
   const normalizedPathname = pathname.startsWith("/") ? pathname.slice(1) : pathname;
   if (!normalizedPathname || normalizedPathname.endsWith("/")) {

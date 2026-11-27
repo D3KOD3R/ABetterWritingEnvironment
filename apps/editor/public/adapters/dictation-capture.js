@@ -1,8 +1,16 @@
 // One microphone stream feeds both inference and retained PCM. Backpressure stops visibly rather than dropping speech.
-export async function startDictationCapture({ deviceId = "", channel = 0, onFrame, onLevel, onFailure, mediaDevices = navigator.mediaDevices }) {
+export async function startDictationCapture({ deviceId = "", channel = 0, onFrame, onLevel, onFailure, onResources = () => {}, mediaDevices = navigator.mediaDevices }) {
   if (!mediaDevices?.getUserMedia || !globalThis.AudioWorkletNode) throw new Error("AudioWorklet microphone capture is unavailable.");
-  let stream, context, source, node, stopped = false, resolveStop;
-  const released = () => { source?.disconnect(); node?.disconnect(); stream?.getTracks().forEach((track) => track.stop()); void context?.close(); };
+  let stream, context, source, node, stopped = false, resolveStop, stopping;
+  let disconnected = false, portClosed = false;
+  const resources = () => ({ tracks: (stream?.getTracks() || []).map(t => ({ kind: t.kind, readyState: t.readyState })), contextState: context?.state || "absent", sourceSampleRate: context?.sampleRate, graphDisconnected: disconnected, workletPortClosed: portClosed, wakeAssertion: "none acquired by this capture service" });
+  const released = async () => {
+    source?.disconnect(); node?.disconnect(); disconnected = true;
+    stream?.getTracks().forEach((track) => track.stop());
+    node?.port.close(); portClosed = true;
+    if (context && context.state !== "closed") await context.close();
+    onResources(resources());
+  };
   try {
     stream = await mediaDevices.getUserMedia({ audio: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), channelCount: { ideal: channel + 1 }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     context = new AudioContext();
@@ -13,19 +21,26 @@ export async function startDictationCapture({ deviceId = "", channel = 0, onFram
       if (data.stopped) { resolveStop?.(); return; }
       if (data.error) { onFailure(new Error(data.error)); return; }
       if (data.level !== undefined) onLevel(data);
-      else if (data.pcm) onFrame(data);
+      else if (data.pcm) { try { onFrame(data); } finally { node.port.postMessage("ack"); } }
     };
     const track = stream.getAudioTracks()[0];
     track.addEventListener("ended", () => { if (!stopped) onFailure(new Error("Microphone disconnected.")); });
     source = context.createMediaStreamSource(stream); source.connect(node); node.connect(context.destination);
     await context.resume();
+    onResources(resources());
     return {
       device: { label: track.label, ...track.getSettings() },
+      resources,
       async stop() {
-        if (stopped) return; stopped = true;
-        try { await new Promise((resolve) => { const timer = setTimeout(resolve, 1000); resolveStop = () => { clearTimeout(timer); resolve(); }; node.port.postMessage("stop"); }); }
-        finally { released(); }
+        if (stopping) return stopping;
+        stopped = true;
+        // All callers await the same physical release acknowledgement, including concurrent navigation.
+        stopping = (async () => {
+          try { await new Promise((resolve) => { const timer = setTimeout(resolve, 1000); resolveStop = () => { clearTimeout(timer); resolve(); }; node.port.postMessage("stop"); }); }
+          finally { await released(); }
+        })();
+        return stopping;
       },
     };
-  } catch (error) { released(); throw error; }
+  } catch (error) { await released(); throw error; }
 }

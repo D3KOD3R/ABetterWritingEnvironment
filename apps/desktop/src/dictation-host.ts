@@ -1,5 +1,6 @@
 import { selectFirstInstalledLive } from "../../../services/local-ai/speech-model-selection.ts";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { stat, realpath } from "node:fs/promises";
 import { pickDesktopDirectory } from "./directory-picker.ts";
 import { fileURLToPath } from "node:url";
@@ -22,8 +23,10 @@ async function runtimeChoice() {
   return { python: python || "python", privateCodec: Boolean(python) };
 }
 let starting = false, pendingPublication = false;
+let owner: { ownerId: string; captureEpoch: string; projectId: string; sceneId: string; root: string; kind: string } | null = null;
+let lastDisarmed = "";
 let cachedProbe: any = null, probeKey = "", probeTime = 0;
-const locked = () => starting || engine.isActive() || pendingPublication || runtimes.isBusy() || relocation.isBusy();
+const locked = () => Boolean(owner) || starting || engine.isActive() || pendingPublication || runtimes.isBusy() || relocation.isBusy();
 setSpeechSettingsLock(patch => locked() || Boolean(patch.modelRoot && store?.isBusy()));
 // Cache probes briefly and never reload an engine during capture; start always revalidates files.
 async function readiness(models: ReturnType<typeof createSpeechModelStore>) {
@@ -56,6 +59,7 @@ let store: ReturnType<typeof createSpeechModelStore> | null = null;
 let storeRoot = "";
 let packageContext: { root: string; projectId: string } | null = null;
 let stopped: any = null;
+let startedSegment: { ownerId: string; segmentId: string; result: any } | null = null;
 function getStore() {
   const root = process.env.ABE_DICTATION_TEST_MODEL_ROOT || createDesktopSettingsSnapshot().modelRoot;
   if (storeRoot !== root) {
@@ -66,12 +70,37 @@ function getStore() {
 }
 export const dictationHost = {
   isActive: locked,
-  async handle(action: string, body: any, storage: { validatePackage: (root: string, projectId: string) => Promise<void>; publish: (root: string, result: any) => Promise<void>; openRecordings?: (root: string) => Promise<void> }) {
+  async handle(action: string, body: any, storage: { validatePackage: (root: string, projectId: string) => Promise<void>; publish: (root: string, result: any) => Promise<void>; openRecordings?: (root: string) => Promise<void>; listRecordings?: (root: string) => Promise<any> }) {
     const models = getStore();
+    if (action === "arm") {
+      if (locked()) throw new Error("Another microphone workflow or recovery owns speech resources.");
+      starting = true;
+      try {
+        if (body.kind !== "input-test") {
+          await storage.validatePackage(body.activeProjectRoot, body.projectId);
+          if (!body.sceneId) throw new Error("Select a manuscript scene before arming.");
+          const ready = await readiness(models);
+          if (!ready.model.ready || !ready.runtime.recordingReady) throw new Error("Verify the selected model and recording runtime first.");
+        }
+        owner = { ownerId: randomUUID(), captureEpoch: randomUUID(), projectId: body.projectId, sceneId: body.sceneId, root: body.activeProjectRoot, kind: body.kind };
+        return { ownerId: owner.ownerId, captureEpoch: owner.captureEpoch };
+      } finally { starting = false; }
+    }
+    if (action === "disarm") {
+      if (!owner && body.ownerId === lastDisarmed) return {};
+      if (!owner || body.ownerId !== owner.ownerId) throw new Error("Microphone ownership token is stale.");
+      if (engine.isActive() || pendingPublication) throw new Error("Preserve and acknowledge pending segments before releasing the host reservation.");
+      lastDisarmed = owner.ownerId; owner = null; return {};
+    }
     if (action === "recordings-folder") {
       await storage.validatePackage(body.activeProjectRoot, body.projectId);
       if (!storage.openRecordings) throw new Error("Recordings folder access is unavailable.");
       await storage.openRecordings(body.activeProjectRoot); return {};
+    }
+    if (action === "recordings-inventory") {
+      await storage.validatePackage(body.activeProjectRoot, body.projectId);
+      if (!storage.listRecordings) throw new Error("Recording inventory is unavailable.");
+      return storage.listRecordings(body.activeProjectRoot);
     }
     if (action === "file-start") {
       if (locked()) throw new Error("Stop the active workflow before transcribing a file.");
@@ -163,13 +192,20 @@ export const dictationHost = {
       if (Number.isInteger(body.channel) && body.channel >= 0 && body.channel < 32) speech.channel = body.channel;
       if (typeof body.setupComplete === "boolean") speech.setupComplete = body.setupComplete;
       if ([1, 2, 3].includes(body.setupStage)) speech.setupStage = body.setupStage;
+      if ("silenceSeconds" in body) {
+        if (!Number.isInteger(body.silenceSeconds) || body.silenceSeconds < 1 || body.silenceSeconds > 60) throw new Error("Speech silence timeout must be an integer from 1 to 60 seconds.");
+        speech.silenceSeconds = body.silenceSeconds;
+      }
       // Validation awaits may overlap another settings surface. Merge only this request's fields
       // into the latest machine snapshot; the common writer rechecks capture locking at commit.
       const updated = updateDesktopSettingsSnapshot({ speech: { ...createDesktopSettingsSnapshot().speech, ...speech } });
       cachedProbe = null; return { settings: updated.speech };
     }
     if (action === "start") {
-      if (locked()) throw new Error("Dictation already active or awaiting verified save.");
+      const owned = owner && body.ownerId === owner.ownerId && owner.kind === "dictation" && body.projectId === owner.projectId && body.sceneId === owner.sceneId && body.activeProjectRoot === owner.root;
+      // A response lost after model startup must not create a second session or make accepted PCM unrecoverable.
+      if (owned && engine.isActive() && body.segmentId && startedSegment?.ownerId === body.ownerId && startedSegment.segmentId === body.segmentId) return startedSegment.result;
+      if (locked() && (!owned || starting || engine.isActive() || pendingPublication || runtimes.isBusy() || relocation.isBusy())) throw new Error("Dictation already active or awaiting verified save.");
       starting = true;
       try {
         if (!body.projectId || !body.sceneId) throw new Error("A saved project and scene are required.");
@@ -181,8 +217,9 @@ export const dictationHost = {
       if (!id) throw new Error("Select a Live Dictation model first.");
       const lease = await models.acquire(id);
       if (!lease.model.roles.includes("live")) { lease.release(); throw new Error("Selected model is not a live recognizer."); }
-      const result = await engine.start({ projectId: body.projectId, sceneId: body.sceneId, saveRecording: body.saveRecording === true, lease, ...choice });
+      const result = await engine.start({ projectId: body.projectId, sceneId: body.sceneId, captureEpoch: owned ? owner!.captureEpoch : undefined, saveRecording: body.saveRecording === true, lease, ...choice });
       packageContext = { root: body.activeProjectRoot, projectId: body.projectId }; stopped = null;
+      startedSegment = owned && body.segmentId ? { ownerId: body.ownerId, segmentId: body.segmentId, result } : null;
       return result;
       } finally { starting = false; }
     }

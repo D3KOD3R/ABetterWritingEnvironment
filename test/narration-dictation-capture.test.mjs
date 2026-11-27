@@ -33,7 +33,7 @@ export async function runNarrationDictationCaptureTest() {
     await assert.rejects(startDictationCapture({ mediaDevices: { getUserMedia: async () => { throw new Error("Permission denied"); } } }), /Permission denied/);
     let ended, stopped = 0, closed = 0, failure = "", constraints;
     globalThis.AudioWorkletNode = class {
-      constructor() { this.port = { postMessage: () => this.port.onmessage({ data: { stopped: true } }) }; }
+      constructor() { this.port = { close() {}, postMessage: () => this.port.onmessage({ data: { stopped: true } }) }; }
       connect() {} disconnect() {}
     };
     globalThis.AudioContext = class {

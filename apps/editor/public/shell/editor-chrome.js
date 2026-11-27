@@ -147,6 +147,7 @@ function renderDeveloperOptionsControl(state = {}) {
       >Version: Test</button>
       ${open ? `
         <div class="file-menu-panel developer-options-menu-panel" role="menu" aria-label="Developer options menu">
+          <button type="button" data-action="open-vtt-workbench" role="menuitem">VTT Engineering & Reliability Workbench</button>
           <div class="file-menu-section">
             ${renderSpotifyDeveloperOptionsHTML({ state: state?.spotifyMusic })}
           </div>

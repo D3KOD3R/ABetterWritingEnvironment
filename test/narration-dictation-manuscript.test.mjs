@@ -14,6 +14,10 @@ export async function runNarrationDictationManuscriptTest() {
     assert.equal(text.slice(0,offset),"Left Tail".slice(0,offset));assert.ok(text.endsWith("Left Tail".slice(offset)));
     text+=" manual mutation";assert.throws(()=>session.apply([final]),/changed/);
   }
+  let across = "";
+  const continuous = createDictationTextSession({ offset: 0, read: () => across, insert: (at, text) => { across = across.slice(0, at) + text + across.slice(at); } });
+  for (const sessionId of ["segment-one", "segment-two", "segment-two"]) continuous.apply([{ sessionId, utteranceId: "1", revision: 1, status: "final", text: "word" }]);
+  assert.equal(across.trim(), "word word", "provider IDs restart per segment; each final inserts once");
   const ready={permission:"granted",devices:[{deviceId:"mic"}],inputTested:true,settings:{setupStage:2},readiness:{modelReady:true},runtime:{recordingReady:true}};
   assert.equal(dictationSetup(ready).ready,false);
   assert.equal(dictationSetup({...ready,refinementDeferred:true}).ready,true);

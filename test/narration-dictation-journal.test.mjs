@@ -31,7 +31,9 @@ export async function runNarrationDictationJournalTest() {
   await assert.rejects(engine.audio({ ...frame, sequence: 1 }), /Discontinuous/);
   await assert.rejects(engine.audio({ ...frame, captureEpoch: "stale" }), /Stale/);
   assert.equal((await engine.audio(frame)).sampleCount, 4000);
-  await assert.rejects(engine.audio(frame), /Discontinuous/);
+  assert.equal((await engine.audio(frame)).sampleCount, 4000, "lost response retries do not append duplicate PCM");
+  await assert.rejects(engine.audio({ ...frame, sampleRate: 48000 }), /Discontinuous/);
+  await assert.rejects(engine.audio({ ...frame, pcm16Base64: Buffer.alloc(8000, 1).toString("base64") }), /Discontinuous/);
   // Failed encoding retains the session and model lease for an explicit retry.
   await assert.rejects(engine.stop(session.sessionId), /encoder failed/);
   assert.equal(engine.isActive(), true); assert.equal(released, 0);

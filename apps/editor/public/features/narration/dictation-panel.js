@@ -27,22 +27,23 @@ export function dictationSetup(view = {}) {
   return { stage, microphone, model, refinement, ready: Boolean(microphone && model && refinement && !view.active && !view.busy && !view.locked && !view.pending && !view.finalizationPending && !view.settingBusy) };
 }
 export function renderDictationTransport(view = {}) {
-  const active = view.active || view.busy || view.finalizationPending;
-  const ready = view.settings?.setupComplete && view.readiness?.ready && !view.setupOpen;
-  const retrySave = view.pending && !view.busy;
-  const message = view.pending || view.finalizationPending ? view.status : !active && !ready ? (view.readiness?.reasons || []).map(r => r.text).join(" ") || "Complete speech setup in Narration + Voice." : view.status || "Click in the manuscript, then record.";
-  const label = retrySave ? "Retry saving" : view.finalizationPending && !view.busy ? "Retry finalization" : active ? (view.active ? view.testing ? "Testing input · Stop" : "Recording · Stop" : "Preparing / finalizing…") : ready ? "Ready to record" : "Setup / readiness required";
-  return `<div data-dictation-transport><button class="dictation-microphone ${active ? "is-recording" : ready ? "is-ready" : ""}" data-action="${retrySave ? "dictation-save" : active ? "dictation-stop" : "dictation-record"}" ${!active && !ready && !retrySave ? "disabled" : ""} title="${e(message)}"><span aria-hidden="true">🎙</span> ${label}</button><small data-dictation-status>${e(message)}</small></div>`;
+  const owns = view.armed || view.active;
+  const retry = view.recovery && !view.busy;
+  const ready = view.settings?.setupComplete && view.readiness?.ready && !view.setupOpen && !owns && !view.recovery;
+  const action = retry ? "dictation-save" : owns || view.busy || view.finalizationPending ? "dictation-stop" : "dictation-record";
+  const label = retry ? "Recovery required · Retry" : view.testing ? "Testing input · Stop" : view.importing ? "Transcribing audio…" : view.recording && view.active ? "Recording · Stop" : view.armed && view.active ? `Listening · Stop${view.finalizing ? " · Saving" : ""}` : view.busy || owns ? "Starting / finalizing…" : ready ? "Ready to record" : "Setup / readiness required";
+  const color = view.recording && view.active ? "is-recording" : view.armed && view.active ? "is-listening" : ready ? "is-ready" : "";
+  const message = view.status || (view.readiness?.reasons || []).map(r => r.text).join(" ") || "Complete speech setup in Narration + Voice.";
+  return `<div data-dictation-transport><button class="dictation-microphone ${color}" data-action="${action}" ${action === "dictation-record" && !ready ? "disabled" : ""} title="${e(message)}"><span aria-hidden="true">🎙</span> ${label}</button><small data-dictation-status>${e(message)}</small></div>`;
 }
-
 export function renderReadiness(view) {
-  if (view.active || view.busy) return `<div data-dictation-readiness role="status"><strong>${view.testing ? "Testing microphone" : view.active ? "Recording" : "Preparing / finalizing"}</strong><p>Stop capture before editing the manuscript or changing speech configuration.</p></div>`;
+  if (view.active || view.busy) return `<div data-dictation-readiness role="status"><strong>${view.testing ? "Testing microphone" : view.recording ? "Recording speech" : view.active ? "Listening · microphone on" : "Preparing / finalizing"}</strong><p>Stop capture before editing the manuscript or changing speech configuration.</p></div>`;
   return `<div data-dictation-readiness role="status"><strong>${view.readiness?.modelReady ? "Model Ready" : "Model not ready"} · ${view.readiness?.ready ? "Ready to Record" : "Not ready to record"}</strong>
     ${(view.readiness?.reasons || []).map(r => `<p>${e(r.text)}</p>`).join("")}</div>`;
 }
 export function renderMicrophone(view) {
   const locked = view.active || view.busy || view.locked || view.pending || view.finalizationPending || view.settingBusy;
-  return `<p>Microphone: ${view.active ? (view.testing ? "Testing input" : "Recording") : "Off"} · Permission: ${e(view.permission || "unknown")}</p>
+  return `<p>Microphone: ${view.active ? (view.testing ? "Testing input" : view.recording ? "Recording speech" : "Listening") : "Off"} · Permission: ${e(view.permission || "unknown")}</p>
     ${view.inputError ? `<p role="alert">${e(view.inputError)}</p>` : ""}
     <div class="dictation-controls"><button data-action="dictation-authorize" ${locked ? "disabled" : ""}>Set up microphone</button>
     <label>Microphone <select data-dictation-input="deviceId" ${locked ? "disabled" : ""}><option value="">System default</option>${(view.devices || []).map(d => `<option value="${e(d.deviceId)}" ${view.deviceId === d.deviceId ? "selected" : ""}>${e(d.label || "Microphone (permission required)")}</option>`).join("")}</select></label>
@@ -74,6 +75,7 @@ export function renderDictationSettings(view = {}, surface = "sidebar") {
     <p>Live STT: ${e(view.models?.find(m => m.id === view.settings?.liveModelId)?.displayName || "Select a model")}</p>
     <button data-action="dictation-manage-models">Select / manage speech model</button><button data-action="dictation-dependencies">Set up speech runtime</button></div>
     <div class="${(!view.settings?.setupComplete || view.setupOpen) && dictationSetup(view).stage === 3 && !dictationSetup(view).refinement ? "dictation-attention" : ""}"><p>Refinement · optional · execution deferred</p><button data-action="dictation-defer-refinement" ${locked || dictationSetup(view).stage !== 3 ? "disabled" : ""}>${dictationSetup(view).refinement ? "Refinement deferred" : "Defer refinement (recommended)"}</button></div>
+    <label>End segment after silence (seconds) <input type="number" min="1" max="60" step="1" data-dictation-input="silenceSeconds" value="${view.settings?.silenceSeconds || 5}" ${locked ? "disabled" : ""}></label><small>Microphone stays listening between segments and switches off after 5 minutes without speech.</small>
     <label><input type="checkbox" data-dictation-input="saveRecording" ${view.saveRecording ? "checked" : ""} ${locked ? "disabled" : ""}> Save Recording until manual deletion</label>
     <details ${view.manageOpen ? "open" : ""}><summary>Manage speech models</summary>${renderDictationModels(view)}</details>
     <details><summary>Runtime and model storage</summary><p>Model library: ${e(view.modelRoot || "Checking…")}</p>

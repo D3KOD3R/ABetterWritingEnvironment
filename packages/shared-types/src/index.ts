@@ -1,4 +1,5 @@
 // Intent: define cross-package DTOs for workspace snapshots, analysis, audio, voice, and local AI contracts.
+export type { SpeechDestination, SpeechSegmentBoundary, SpeechVadDecision } from "./speech-lifecycle.ts";
 import type {
   BinderNode,
   Character,
@@ -28,7 +29,7 @@ export type ExecutionMode = "local-only" | "hybrid";
 export type ProviderAvailability = "ready" | "disabled";
 
 export interface DesktopSettingsSnapshot {
-  speech?: { setupComplete?: boolean; setupStage?: number; liveModelId?: string; refinementModelId?: string; deviceId?: string; channel?: number };
+  speech?: { setupComplete?: boolean; setupStage?: number; liveModelId?: string; refinementModelId?: string; deviceId?: string; channel?: number; silenceSeconds?: number };
   executionMode: ExecutionMode;
   modelRoot: string;
   assetRoot: string;

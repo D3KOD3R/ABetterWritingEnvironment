@@ -16134,6 +16134,7 @@ aside#binder-slot {
 .dictation-microphone { border: 1px solid var(--line); border-radius: 1.1rem; padding: .5rem 1rem; font-weight: 700; background: var(--theme-control); color: var(--ink); }
 .dictation-microphone.is-ready { background: #397820; color: white; }
 .dictation-microphone.is-recording { background: #b82d34; color: white; }
+.dictation-microphone.is-listening { background: #246388; color: white; }
 :root .dictation-tabs button[aria-pressed="true"] { background: var(--theme-control-hover); border-color: var(--accent); color: var(--accent-deep); box-shadow: inset 0 0 0 1px var(--accent); }
 .dictation-settings button, .dictation-settings select, .dictation-settings input:not([type=checkbox]), .dictation-panel button { border: 1px solid var(--line); border-radius: .5rem; padding: .4rem .6rem; color: var(--ink); background: var(--theme-control); font: inherit; }
 .dictation-settings button:hover, .dictation-panel button:hover { background: var(--theme-control-hover); }

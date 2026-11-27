@@ -1,3 +1,4 @@
+import { startListeningSession } from "../../../../../services/audio/browser/listening-session.js";
 import { transcribeAudioFile } from "../../adapters/dictation-file.js";
 import { createDictationInputs } from "../../adapters/dictation-inputs.js";
 import { dictationReadiness } from "../../shared/dictation-readiness.js";
@@ -5,10 +6,10 @@ import { requestDictation } from "../../adapters/dictation-client.js";
 import { startDictationCapture } from "../../adapters/dictation-capture.js";
 import { renderDictationPanel, renderDictationModels, renderDictationSettings, renderSetup, renderDictationTransport, dictationSetup } from "./dictation-panel.js";
 
-export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript }) {
+export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript, listeningFactory = startListeningSession }) {
   const view = state.dictationView = { status: "Stopped", events: [], models: [], devices: [], deviceId: "", channel: 0, saveRecording: false, active: false, busy: false, sampleCount: 0, pending: null };
-  let cancelStart = false, captureFailure = "", starting, saving;
-  let capture, session, tail = Promise.resolve(), queued = 0, stopping, originalRoot, poll, playbackUrl;
+  let cancelStart = false, captureFailure = "", starting, listening, testOwner;
+  let capture, stopping, originalRoot, poll, playbackUrl, lastPaint = 0, lastPhase = "";
   let importOperation, importAbort;
   let readinessSignature = "";
   function trace(event, context = {}) { log?.info("dictation", event, event, context); }
@@ -72,88 +73,93 @@ export function createDictationController({ state, persistence, mediaService, re
     if (state.activePane === "manuscript" || state.narrationSubpanel === "stt" && state.activePane === "narration" || state.keyboardShortcutSettingsWindowOpen)
       poll = setTimeout(() => { if (!view.active && !view.busy && !view.settingBusy) refresh().catch(fail); else poll = setTimeout(() => refresh().catch(fail), 5000); }, 5000);
   }
-  function fail(error) { trace("dictation.capture.failed", { message: String(error.message || error) }); captureFailure = String(error.message || error); view.status = `Failed: ${error.message || error}`; update(); if ((view.active || view.busy) && !stopping) void stop().catch((e) => { view.status = `Save failed: ${e.message}`; panel(); }); }
+  function fail(error) {
+    captureFailure = String(error.message || error); trace("dictation.capture.failed", { message: captureFailure });
+    view.status = `Recovery required: ${captureFailure}`; view.recovery = true; panel();
+    if (view.testing) void stop().catch(() => {});
+    else if (listening) listening.fail(error);
+  }
   async function devices() { return inputs.refresh(); }
+  function level({ level, clipping }) {
+    if (view.testing && level > .005) view.inputTested = true;
+    view.inputLevel = level; view.clipping = clipping;
+    for (const meter of document.querySelectorAll("[data-dictation-level]")) meter.value = level;
+    for (const label of document.querySelectorAll("[data-dictation-clipping]")) label.textContent = clipping ? " Clipping" : "";
+  }
+  function observe(snapshot) {
+    view.capture = snapshot;
+    const live = snapshot.lifecycle, pipeline = snapshot.router;
+    view.armed = Boolean(live?.armed); view.recording = live?.phase === "recording";
+    view.active = snapshot.resources.tracks?.some(t => t.readyState === "live") || false;
+    view.finalizing = pipeline?.stages.some(s => ["finalizing", "saving", "acknowledging"].includes(s.stage)) || false;
+    view.recovery = Boolean(snapshot.error || pipeline?.error);
+    view.busy = !view.armed && !view.recovery && Boolean(pipeline?.queueSegments);
+    view.locked = view.armed || Boolean(pipeline?.queueSegments);
+    view.pending = view.recovery && pipeline?.stages.some(s => ["saving", "acknowledging"].includes(s.stage));
+    view.finalizationPending = view.recovery && !view.pending && Boolean(pipeline?.queueSegments);
+    const completed = pipeline?.completed.at(-1);
+    view.status = view.recovery ? `Recovery required: ${snapshot.error || pipeline?.error}`
+      : view.armed && !view.active ? "Starting microphone…" : view.armed ? (view.recording ? "Recording speech · microphone on" : `Listening · microphone on${view.finalizing ? " · previous segment saving" : ""}`)
+      : view.busy ? "Microphone off · finalizing protected segments…"
+      : live?.events.at(-1)?.reason === "speech-inactivity-300s" ? "Microphone off after five minutes without speech. Click Record to reactivate."
+      : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
+    if (!view.armed && !pipeline?.queueSegments && snapshot.resources.contextState === "closed") manuscript?.finish();
+    const phase = JSON.stringify([view.armed, view.recording, view.finalizing, view.recovery, view.active, pipeline?.queueSegments]);
+    if (phase !== lastPhase || performance.now() - lastPaint > 250) { lastPhase = phase; lastPaint = performance.now(); panel(); }
+  }
   function start(test = false) {
-    const operation = beginStart(test);
-    starting = operation;
+    const operation = beginStart(test); starting = operation;
     return operation.finally(() => { if (starting === operation) starting = null; });
   }
   async function beginStart(test) {
-    if (view.active || view.busy || view.locked || view.settingBusy || session || isFollowActive()) throw new Error("Stop the current microphone workflow first.");
-    if (view.pending) throw new Error("Save the previous session before starting another.");
-    if (!test && !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt")) throw new Error("Open Narration STT first.");
-    if (!test && state.projectFileStorageMode !== "desktop-package") throw new Error("Save this project as a folder package before recording.");
+    if (starting || view.active || view.busy || view.locked || view.settingBusy || listening && !listening.isFinished() || isFollowActive()) throw new Error("Stop or recover the current microphone workflow first.");
+    if (!test && !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt")) throw new Error("Open a manuscript authoring viewport first.");
     if (!test && !readiness().ready) throw new Error(readiness().reasons.map(r => r.text).join(" "));
     if (!test && manuscript) { if (!view.settings?.setupComplete || view.setupOpen) throw new Error("Complete speech setup first."); manuscript.begin(); }
-    trace("dictation.capture.starting", { test });
-    view.testing = test;
-    cancelStart = false; captureFailure = ""; view.busy = true; view.status = "Starting microphone…"; panel();
-    originalRoot = state.projectFilePath; view.events = []; view.sampleCount = 0; tail = Promise.resolve(); queued = 0;
+    cancelStart = false; captureFailure = ""; view.recovery = false; view.testing = test; view.busy = true; view.status = "Starting microphone…"; panel();
+    originalRoot = state.projectFilePath; view.events = []; view.sampleCount = 0;
     try {
-      if (!test) session = await request("start", { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot, saveRecording: view.saveRecording });
-      capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel,
-        onLevel({ level, clipping }) { if (view.testing && level > 0.005) view.inputTested = true; view.inputLevel = level; view.clipping = clipping; for (const meter of document.querySelectorAll("[data-dictation-level]")) meter.value = level; for (const label of document.querySelectorAll("[data-dictation-clipping]")) label.textContent = clipping ? " Clipping" : ""; },
-        onFailure: fail,
-        onFrame(frame) {
-          if (test) return;
-          if (queued >= 8) { fail(new Error("Recognition cannot keep up; capture stopped at the bounded queue limit.")); return; }
-          const bytes = new Uint8Array(frame.pcm.buffer); let binary = ""; for (const byte of bytes) binary += String.fromCharCode(byte);
-          queued++;
-          tail = tail.then(async () => {
-            const result = await request("audio", { ...frame, pcm: undefined, ...session, sampleRate: 16000, pcm16Base64: btoa(binary) });
-            view.events = result.events; manuscript?.apply(result.events); view.sampleCount = result.sampleCount; view.status = view.events.some((x) => x.status === "partial") ? "Speech active · local CPU" : "Listening · microphone active"; update();
-          }).catch(fail).finally(() => { queued--; });
-          if (frame.endSample >= 16000 * 239.5) void stop().catch(fail);
-        },
-      });
-      await devices();
-      view.permission = "granted";
-      view.deviceInfo = capture.device; view.active = true; view.busy = false; if (cancelStart) return; view.status = test ? "Testing input · microphone active · no transcription" : "Listening · microphone active · local CPU"; panel();
+      if (test) {
+        testOwner = await request("arm", { kind: "input-test" });
+        capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onFrame() {}, onResources(resources) { view.testResources = resources; } });
+        view.active = true; view.status = "Testing input · microphone on · no recording";
+      } else {
+        listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot },
+          silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, saveRecording: view.saveRecording,
+          request, captureFactory: beginCapture, onLevel: level, log: trace, changed: observe,
+          insert(events) { view.events = events; manuscript?.apply(events); },
+          async save(record) { await persistence.saveDictationSession(record, originalRoot); trace("dictation.session.saved", { sampleCount: record.sampleCount, bytes: record.recording.bytes }); },
+        });
+      }
+      await devices(); view.permission = "granted"; view.busy = false;
+      if (cancelStart) { if (test) await capture?.stop(); else await listening.stop(); }
+      panel();
     } catch (error) {
-      manuscript?.finish();
-      await capture?.stop(); capture = null; view.active = false; view.busy = false;
-      if (session) { try { await request("stop", { sessionId: session.sessionId }); await request("acknowledge", { sessionId: session.sessionId }); } catch {} session = null; }
-      throw error;
+      await capture?.stop(); capture = null;
+      if (testOwner) { await request("disarm", testOwner).catch(() => {}); testOwner = null; }
+      manuscript?.finish(); view.active = false; view.busy = false; throw error;
     }
   }
   async function savePending() {
-    if (saving) return saving;
-    if (!view.pending) return;
-    const pending = view.pending;
-    view.busy = true; panel();
-    // Repeated retry clicks share one publication; navigation must await that same operation.
-    saving = (async () => {
-      const saved = await persistence.saveDictationSession(pending, originalRoot);
-      await request("acknowledge", { sessionId: pending.id }); view.locked = false;
-      trace("dictation.session.saved", { sampleCount: saved.sampleCount, bytes: saved.recording.bytes });
-      view.pending = null;
-      // Durable audio does not imply every utterance reached the editor; preserve recovery instructions.
-      view.status = captureFailure ? `Recording saved; dictation needs recovery: ${captureFailure} Open Narration STT to copy the finalized transcript.` : `${saved.status === "failed" ? "Saved incomplete recording" : "Saved and verified"}: ${(saved.sampleCount / 16000).toFixed(2)} s · ${saved.recording.bytes.toLocaleString()} bytes FLAC`;
-    })().finally(() => { saving = null; view.busy = false; panel(); });
-    return saving;
+    if (!listening) return;
+    await listening.retry(); observe(listening.snapshot());
   }
   async function stop() {
     if (importOperation) { importAbort.abort(); await importOperation; return; }
-    if (saving) await saving;
-    // Navigation and Follow must wait for a pending permission/runtime start to release capture.
     if (starting) { cancelStart = true; try { await starting; } catch {} }
     if (stopping) return stopping;
-    if (!view.active && !view.busy && !session) return;
     stopping = (async () => {
-      view.status = "Stopping and finalizing…"; view.busy = true; update();
-      try {
+      if (view.testing || testOwner) {
         await capture?.stop(); capture = null; view.active = false;
-        await tail;
-        if (session) {
-          const result = await request("stop", { sessionId: session.sessionId, errorMessage: captureFailure });
-          view.pending = result.record; view.events = result.record.events;
-          try { manuscript?.apply(result.record.events); } catch (error) { captureFailure = error.message; view.status = `Insertion stopped: ${error.message} Copy the recovered transcript.`; }
-          manuscript?.finish(); session = null;
-          await savePending();
-        } else { if (view.testing && view.inputTested && !view.settings?.setupComplete) await request("settings", { setupStage: Math.max(2, view.settings?.setupStage || 1) }); view.status = captureFailure ? `Input test stopped: ${captureFailure}` : "Input test stopped."; }
-      } finally { view.testing = false; view.finalizationPending = Boolean(session); view.busy = false; stopping = null; panel(); }
-    })();
+        if (testOwner) { await request("disarm", testOwner); testOwner = null; }
+        if (view.inputTested && !view.settings?.setupComplete) await request("settings", { setupStage: Math.max(2, view.settings?.setupStage || 1) });
+        view.testing = false; view.locked = false; view.status = "Input test stopped · microphone off";
+      } else if (listening) {
+        if (view.recovery) await listening.retry(); else await listening.stop();
+        observe(listening.snapshot());
+      }
+      view.busy = false; panel();
+    })().finally(() => { stopping = null; });
     return stopping;
   }
   async function handle(action, target) {
@@ -247,10 +253,10 @@ export function createDictationController({ state, persistence, mediaService, re
       panel(); await importOperation; return;
     }
     if (key === "saveRecording") { view.saveRecording = target.checked; return; }
-    if (!["deviceId", "channel"].includes(key)) return;
+    if (!["deviceId", "channel", "silenceSeconds"].includes(key)) return;
     view.settingBusy = true;
     try {
-      const value = key === "channel" ? Number(target.value) - 1 : target.value;
+      const value = key === "channel" ? Number(target.value) - 1 : key === "silenceSeconds" ? Number(target.value) : target.value;
       // A changed input invalidates an unfinished wizard's remembered signal test.
       await request("settings", { [key]: value, ...(!view.settings?.setupComplete && ["deviceId", "channel"].includes(key) ? { setupStage: 1 } : {}) });
       view.inputTested = false;
@@ -258,6 +264,6 @@ export function createDictationController({ state, persistence, mediaService, re
       await refresh();
     } finally { view.settingBusy = false; panel(); }
   }
-  window.addEventListener("beforeunload", (event) => { if (view.active || view.busy || view.pending || session) { event.preventDefault(); event.returnValue = "Stop and save Dictation before closing."; } });
-  return { handle, change, stop, stopTest: async () => { if (view.testing) await stop(); }, refresh: async () => { try { await devices(); await refresh(); } catch (error) { fail(error); } }, renderSettings: () => { readiness(); return renderDictationSettings(view, "user"); }, renderSidebar: () => { readiness(); return `<section data-dictation-sidebar>${renderDictationSettings(view)}${renderDictationPanel(view, sessions())}</section>`; }, isActive: () => Boolean(view.active || view.busy || session), syncContext() { readiness(); if (view.importing && (!(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); if (view.testing && state.activePane !== "narration" && !state.keyboardShortcutSettingsWindowOpen) void stop().catch(fail); if (session && (projectId() !== session.projectId || state.selectedSceneId !== session.sceneId || !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); } };
+  window.addEventListener("beforeunload", (event) => { if (view.active || view.busy || view.pending || listening && !listening.isFinished()) { event.preventDefault(); event.returnValue = "Stop and save Dictation before closing."; } });
+  return { handle, change, stop, stopTest: async () => { if (view.testing) await stop(); }, refresh: async () => { try { await devices(); await refresh(); } catch (error) { fail(error); } }, renderSettings: () => { readiness(); return renderDictationSettings(view, "user"); }, renderSidebar: () => { readiness(); return `<section data-dictation-sidebar>${renderDictationSettings(view)}${renderDictationPanel(view, sessions())}</section>`; }, isActive: () => Boolean(view.active || view.busy || listening && !listening.isFinished()), syncContext() { readiness(); if (view.importing && (!(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); if (view.testing && state.activePane !== "narration" && !state.keyboardShortcutSettingsWindowOpen) void stop().catch(fail); if (listening && !listening.isFinished() && (projectId() !== listening.snapshot().lifecycle?.destination.projectId || state.selectedSceneId !== listening.snapshot().lifecycle?.destination.sceneId || !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); } };
 }

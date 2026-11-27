@@ -42,6 +42,7 @@ function normalizeDesktopSettingsSnapshot(candidate: unknown): DesktopSettingsSn
       refinementModelId: typeof normalized.speech?.refinementModelId === "string" ? normalized.speech.refinementModelId : "",
       deviceId: typeof normalized.speech?.deviceId === "string" ? normalized.speech.deviceId : "",
       channel: Number.isInteger(normalized.speech?.channel) && Number(normalized.speech?.channel) >= 0 ? normalized.speech!.channel : 0,
+      silenceSeconds: Number.isInteger(normalized.speech?.silenceSeconds) && Number(normalized.speech?.silenceSeconds) >= 1 && Number(normalized.speech?.silenceSeconds) <= 60 ? normalized.speech!.silenceSeconds : 5,
     },
     executionMode: normalized.executionMode === "hybrid" ? "hybrid" : defaults.executionMode,
     modelRoot: typeof normalized.modelRoot === "string" && normalized.modelRoot.trim()
@@ -85,6 +86,7 @@ export function createDesktopSettingsSnapshot(): DesktopSettingsSnapshot {
 
 // Intent: update only the desktop settings fields the browser is allowed to persist.
 export function updateDesktopSettingsSnapshot(patch: Partial<DesktopSettingsSnapshot>): DesktopSettingsSnapshot {
+  if (patch.speech && "silenceSeconds" in patch.speech && (!Number.isInteger(patch.speech.silenceSeconds) || Number(patch.speech.silenceSeconds) < 1 || Number(patch.speech.silenceSeconds) > 60)) throw new Error("Speech silence timeout must be an integer from 1 to 60 seconds.");
   if (speechSettingsLocked(patch) && (patch.speech || patch.modelRoot)) throw new Error("Stop and finalize capture before changing speech or model-library settings.");
   const nextSnapshot = normalizeDesktopSettingsSnapshot({
     ...readDesktopSettingsState(),

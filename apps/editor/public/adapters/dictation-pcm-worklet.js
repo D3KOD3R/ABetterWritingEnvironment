@@ -2,8 +2,11 @@
 class DictationPcmProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super(); this.channel = options.processorOptions.channel; this.source = 0; this.output = 0;
-    this.samples = []; this.sourceStart = 0; this.sequence = 0; this.stopped = false;
-    this.port.onmessage = ({ data }) => { if (data === "stop") { this.flush(); this.stopped = true; this.port.postMessage({ stopped: true }); } };
+    this.samples = []; this.sourceStart = 0; this.sequence = 0; this.stopped = false; this.outstanding = 0;
+    this.port.onmessage = ({ data }) => {
+      if (data === "ack") this.outstanding = Math.max(0, this.outstanding - 1);
+      if (data === "stop") { this.flush(); this.stopped = true; this.port.postMessage({ stopped: true }); }
+    };
   }
   flush() {
     if (!this.samples.length) return;
@@ -11,6 +14,8 @@ class DictationPcmProcessor extends AudioWorkletProcessor {
     this.port.postMessage({ pcm, sequence: this.sequence++, startSample: this.output - pcm.length, endSample: this.output,
       sourceStartSample: this.sourceStart, sourceEndSample: this.source, sourceSampleRate: sampleRate }, [pcm.buffer]);
     this.sourceStart = this.source; this.samples = [];
+    // Bound the otherwise implicit MessagePort queue if the renderer stalls. The triggering PCM is retained.
+    if (++this.outstanding >= 128) { this.stopped = true; this.port.postMessage({ error: "Capture delivery stalled; microphone must stop to protect the bounded audio queue." }); }
   }
   process(inputs) {
     if (this.stopped) return false;
@@ -24,7 +29,7 @@ class DictationPcmProcessor extends AudioWorkletProcessor {
       if (this.source * 16000 >= (this.output + 1) * sampleRate) {
         this.samples.push(Math.round(Math.max(-1, Math.min(1, this.accum / this.count)) * 32767));
         this.output++; this.accum = 0; this.count = 0;
-        if (this.samples.length === 4000) this.flush();
+        if (this.samples.length === 320) { this.flush(); if (this.stopped) return false; }
       }
     }
     if (this.source % 2048 < input.length) this.port.postMessage({ level: Math.sqrt(sum / input.length), clipping: peak >= 0.98 });

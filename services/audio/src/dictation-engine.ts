@@ -96,13 +96,13 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
   return {
     isActive: () => starting || Boolean(current),
     isPreview: () => Boolean(current?.previewOnly),
-    async start({ projectId, sceneId, lease, python = "python", privateCodec = false, previewOnly = false, saveRecording = false }: any) {
+    async start({ projectId, sceneId, captureEpoch, lease, python = "python", privateCodec = false, previewOnly = false, saveRecording = false }: any) {
       if (starting || current) { lease.release(); throw new Error("Dictation already owns capture."); }
       starting = true;
       const rpc = openAdapter(python, [lease.path]);
       try {
         const ready = await rpc.ready;
-        const identity = { sessionId: randomUUID(), projectId, sceneId, captureEpoch: randomUUID() };
+        const identity = { sessionId: randomUUID(), projectId, sceneId, captureEpoch: captureEpoch || randomUUID() };
         current = { ...identity, rpc, lease, previewOnly, codec: privateCodec ? privateFlacCodec(python) : { encode: encodeRecording, verify: verifyRecording }, runtimeVersion: `${ready.runtime}/native-${ready.nativeVersion}`, startedAt: new Date().toISOString(), saveRecording, sequence: 0, sampleCount: 0, sourceEnd: 0, sourceSampleRate: null, busy: false, pcm: [], journal: createDictationJournal(identity), failure: null };
         return { ...identity, runtimeVersion: current.runtimeVersion, maxSamples: DICTATION_MAX_SAMPLES };
       } catch (error) { rpc.close(); lease.release(); throw error; }
@@ -111,8 +111,11 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
     async audio(frame: SpeechCaptureFrame) {
       const session = current;
       if (!session || frame.sessionId !== session.sessionId || frame.captureEpoch !== session.captureEpoch) throw new Error("Stale dictation capture.");
-      if (session.busy || session.failure) throw new Error("Dictation is busy or failed; stop and preserve this session.");
+      if (session.busy) throw new Error("Dictation is busy; wait before retrying audio.");
       const pcm = Buffer.from(frame.pcm16Base64, "base64");
+      const fingerprint = createHash("sha256").update(JSON.stringify([frame.sequence, frame.sampleRate, frame.startSample, frame.endSample, frame.sourceStartSample, frame.sourceEndSample, frame.sourceSampleRate])).update(pcm).digest("hex");
+      // A lost HTTP response may be retried, but the same samples must never enter ASR/FLAC twice.
+      if (session.lastFrame?.fingerprint === fingerprint) return session.lastFrame.result;
       if (frame.sequence !== session.sequence || frame.startSample !== session.sampleCount || frame.sampleRate !== 16000
         || !pcm.length || pcm.length % 2 || pcm.length > 32000 || frame.endSample !== frame.startSample + pcm.length / 2
         || frame.endSample > DICTATION_MAX_SAMPLES || frame.sourceStartSample !== session.sourceEnd
@@ -124,10 +127,16 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
       session.pcm.push(pcm); session.sequence++; session.sampleCount = frame.endSample;
       session.sourceEnd = frame.sourceEndSample; session.sourceSampleRate = frame.sourceSampleRate;
       try {
-        const response = await session.rpc.request({ type: "audio", pcm16Base64: frame.pcm16Base64 });
-        for (const event of response.events ?? []) session.journal.accept({ ...event, ...identityOf(session), modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion } as SpeechRecognitionEvent);
-        return { sampleCount: session.sampleCount, events: session.journal.snapshot() };
-      } catch (error) { session.failure = (error as Error).message; throw error; }
+        if (!session.failure) {
+          try {
+            const response = await session.rpc.request({ type: "audio", pcm16Base64: frame.pcm16Base64 });
+            for (const event of response.events ?? []) session.journal.accept({ ...event, ...identityOf(session), modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion } as SpeechRecognitionEvent);
+          } catch (error) { session.failure = (error as Error).message; }
+        }
+        // After provider failure, accepted PCM can still drain to a protected incomplete recording.
+        const result = { sampleCount: session.sampleCount, events: session.journal.snapshot(), ...(session.failure ? { inferenceError: session.failure } : {}) };
+        session.lastFrame = { fingerprint, result }; return result;
+      }
       finally { session.busy = false; }
     },
     async stop(sessionId: string, captureFailure = "") {
