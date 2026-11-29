@@ -1,6 +1,6 @@
 # VTT Phase 03 addendum — Developer engineering and reliability verification workbench
 
-**Status:** Implementation authorized by the 27 November Phase 03 brief; developer observer, verified playback and generic analysis are implemented and undergoing controlled verification. Proof-case rows below remain acceptance contracts, not blanket passing results.
+**Status (29 November 2026):** Developer observer, verified playback, original markers and generic analysis are implemented with automated and controlled browser evidence in the [Phase 03 report](narration-vtt-phase-03-report.md). Physical-device, full observer-overhead and wider noise/endurance acceptance remain partial. Proof-case rows below remain acceptance contracts, not blanket passing results.
 **Date:** 27 November 2026
 **Branch:** `feature/narration-vtt`
 **Parent:** [Phase 03 — Application-owned automatic speech detection](narration-vtt-phase-03.md), initially published at `75a960559cd00203876ba474acd471d78dec3c37`.
@@ -22,7 +22,7 @@ Inspect the latest VTT branch and scoped agent instructions. At planning time:
 - `apps/desktop/src/dictation-host.ts` handles the recordings-folder action and delegates to authorized storage; `http-app.ts` supplies the folder-open implementation. Reuse the validated host route, not an arbitrary file:// link or unrestricted path API.
 - `app.js` already opens a separate Developer Logs window. Follow the established developer-window entry, same-origin/session scope, lifecycle and popup behavior; reuse existing Dictation logger, source gates and regression RUN provenance.
 - `docs/implementation/active/regression-workspace-logging.md` and `agents/RepositoryWorkspaceAgent.md` define the existing RUN controller, source identity, evidence isolation and supervisor boundaries. Use a caller-owned VTT CASE; do not alter controller semantics to encode VAD-specific tests or establish a competing logger.
-- Parent Phase 03 is a plan, not proven implementation. Telemetry and test controls depend on real lifecycle services being delivered. Clearly display unsupported/unavailable measurements until implemented.
+- Parent Phase 03's original planning baseline was not proof of implementation. Current lifecycle/observer evidence is recorded in the report above. Clearly display unsupported/unavailable measurements rather than inferring them from UI state.
 
 ## 3. Proposed developer window
 
@@ -125,7 +125,7 @@ F5: report implementation and evidence, performance comparison, gaps and exact c
 
 The developer window opens the real recordings folder, plays real stored audio with synchronized waterfall and waveform, and exposes enough actual VAD/lifecycle/buffer/storage/power telemetry to inspect and reproduce the engineering claims of Phase 03. Tests distinguish observed versus inferred values, production versus fixture runs, and automated versus physical-device evidence. The parent Phase 03 gates remain binding; the workbench provides evidence, not a substitute for safe architecture or tests.
 
-Design discretion: the exact developer entry, visual layout, spectral parameters, performance budgets and optional export/reveal features are recommended implementation choices, not additional author-approved scope. The user explicitly requested the developer window, stored-folder link, playback waterfall and VAD reliability proof. No production code is changed by publishing this addendum.
+Design discretion: the exact developer entry, visual layout, spectral parameters, performance budgets and optional export/reveal features are recommended implementation choices, not additional author-approved scope. The user explicitly requested the developer window, stored-folder link, playback waterfall and VAD reliability proof. Publishing the original addendum changed no production code; the later authorized implementation is recorded separately above.
 
 ## 10. Future product reuse — Recording Studio Analysis (author design note)
 

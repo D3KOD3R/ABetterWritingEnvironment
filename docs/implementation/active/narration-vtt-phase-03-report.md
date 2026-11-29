@@ -1,0 +1,195 @@
+# ABE VTT Phase 03 — implementation and verification report
+
+Report closeout: 29 November 2026 (Australia/Perth); controlled verification completed 28 November. Branch: `feature/narration-vtt`. Accepted baseline: `947b535d639c729f57caefd828e9522d43549727` (Phase 02 implementation `4f4931e4e401df76ca9c5becf5558ac9dbc4e3f2`). Final implementation: `98258692927611d9d092b1417d5f1e9540fc574f`; subsequent closeout commits only update documentation. RUN identifiers below retain their UTC dates.
+
+This is a developer implementation checkpoint, not blanket production or physical-microphone acceptance. The requirements register remains authoritative for deferred work.
+
+## Delivered architecture and author workflow
+
+Explicit Record binds the ordinary manuscript caret, project, scene and a physical capture epoch. One AudioWorklet input provides 20 ms mono 16 kHz PCM frames. ABE runs its own independent local VAD, maintains a fixed 8,000-sample / 16,000-byte pre-roll ring, starts logical segments on confirmed speech, and sends them through the existing local model adapter. Provider endpointing does not control the microphone or segment boundaries.
+
+The shared machine setting is an integer 1–60 seconds, default 5. No speech for the selected interval closes a segment while the microphone remains blue Listening. New speech starts another segment at the same manuscript cursor. After 300 seconds without confirmed speech, ABE stops tracks, disconnects the graph, closes the worklet port and audio context, disposes VAD and clears the ring. Explicit rearm is required. Red means actual segment recording, not model startup, input testing or finalization.
+
+Eight consecutive classifier frames (160 ms) confirm speech. A bounded confirmation grace handles speech starting at 4.9 seconds without closing the existing segment prematurely; the independent 300-second deadline has no grace. This replaced a tested 60 ms gate that admitted short synthetic fan/keyboard transients. There is no amplitude gate. RMS, peak and adaptive noise floor are telemetry, not a fabricated probability.
+
+Continuous input rolls at 230 seconds before the unchanged 240-second backend limit. Segment-local sample/source offsets and sequences begin at zero; ephemeral metadata retains global capture ranges. One backend/model lease processes segments in order. Pending PCM is bounded to 20 seconds (640,000 bytes), with three logical queue slots and one triggering frame retained. Overflow releases capture and requires recovery. The worklet independently bounds unacknowledged delivery to 128 frames. This is not unlimited unattended dictation.
+
+Accepted PCM remains until acknowledged; exact duplicate transport retries return the prior result. Finalization, manuscript insertion, save and acknowledgement have separate retry stages. Native final deduplication includes session ID because provider utterance IDs restart across segments. Provisional text stays outside canonical data. A discovered pump-settlement race is fixed and regression-tested: a close arriving while the prior pump settles now wakes the final short batch without requiring another speech event.
+
+Completed audio remains protected FLAC, decoded to verify exact PCM equality before existing project registration. Save/autosave/Save As/reopen retain the Phase 02 project contract. No durable project schema, disk recovery journal, automatic cleanup or manuscript receipt was added. RAM queues are not crash-resumable.
+
+The normal transport controls redraw only when their displayed state changes. Periodic telemetry previously replaced the Stop button during sustained speech and prevented a normal click; a regression test now preserves its DOM identity across unchanged observations. The workbench refreshes its own telemetry independently. Original file markers also refresh after publication acknowledgement, without rerunning the FFT. A rollover is labeled as an exact boundary with no new onset, rather than inventing another VAD confirmation.
+
+## Developer workbench and reuse
+
+Open **Version: Test → VTT Engineering & Reliability Workbench**. It observes the originating editor without arming/stopping capture or changing settings. It lists registered project recordings against a bounded actual audio-directory inventory, opens the validated project recordings folder, and verifies selected bytes/SHA-256 and decoded sample count before playback.
+
+Waveform and Hann STFT waterfall share the real playhead. Pause freezes playback; seek/range selection updates analysis. Generic DSP accepts actual sample-rate metadata (tests at 16 and 48 kHz), FFT 512/hop 256, one-sided amplitude normalized by Hann-window sum, −100 dBFS floor, actual Nyquist and bounded 30-second worker jobs. dBFS is relative digital amplitude, not acoustic SPL. Source-rate decoding, waveform/spectrum rendering and playback-coordinate mapping are reusable; VTT markers remain a separate overlay.
+
+Live snapshots show actual observed tracks/context, last valid speech, timers, ring/queue bounds, transport time, text timing, resource acknowledgements, saved ranges and errors. Transition history is capped at 256 items; decisions are sampled every 200 ms, capped at 300. Eviction is visible. Reopened files without original traces are labeled retrospective; no VAD decisions or word timestamps are reconstructed. OS process CPU/RSS and actual system sleep are unavailable in the observer and labeled accordingly.
+
+CASE evidence imports are bounded local JSON and display their own source/RUN/input mode. Tests run through the caller-owned repository RUN driver, not an arbitrary-command UI or a second recorder. No private audio, manuscript, idle PCM or source delta is automatically uploaded or committed.
+
+## VAD dependency
+
+The bundled 15,331-byte libfvad WebAssembly artifact is from `@ozymandiasthegreat/vad@2.0.7`, an independent WebRTC classifier. The npm archive was SRI-verified before extraction; no package scripts ran. ABE verifies SHA-256 `3fadafc9c5c1c3117d0178ae631484c6dabc72e0f8742b95c370cd39f46cf171` before loading. BSD-3-Clause license, authors and patent notice accompany it. Initial WASM allocation is 16 MiB, not the compressed file size; dispose releases the classifier and allocation reference, while GC/RSS reclamation belongs to the browser. No model download, installer or cloud inference is introduced. The packaging repository is archived; future updates require deliberate provenance/regression review. See `services/audio/browser/vendor/README.md`.
+
+## Verification
+
+The initial baseline passed 151/151 tests. The supervisor escalated the changed scope to FULL and passed **155/155** after the last production patch: report `20261127T215415-62ac`, HEAD `35ed95a` plus the five-file delta subsequently committed unchanged as `9825869`. The final closeout recheck also passed **155/155**, zero failures: `.tools/reports/20261129T072710-6335/report.json`, implementation HEAD `98258692927611d9d092b1417d5f1e9540fc574f` plus documentation-only changes. Only this verification receipt and documentation wording changed afterward; production code is identical. No controller completion flag is used as a substitute for CASE assertions.
+
+| Controlled CASE / RUN | Executed source | Result and scope |
+| --- | --- | --- |
+| `vtt-phase03-segments` / `20261127T150149Z-vtt-phase03-segments-bb0303c5` | `64f20fd4e6fba575abfc45a00fa6bd905ebac911` | Passed 11 checkpoints: real local recognition, two segments around a 20-second source pause, shared settings, observation, real elapsed 299/300-second release, exact saved PCM, native undo/redo and reload. |
+| `vtt-phase03-rollover` / `20261127T214603Z-vtt-phase03-rollover-2316abbd` | `35ed95a94d8721c40988c5bbfcd735476c60948f` | Passed: 244.4316875 seconds of accepted audio across two contiguous files; ordinary Stop, verified playback, native history/reload. Scoped process measurements were collected during this RUN. |
+| `vtt-phase03-rollover` / `20261127T215831Z-vtt-phase03-rollover-1f3b5dc6` | `98258692927611d9d092b1417d5f1e9540fc574f` | Passed all eight checkpoints on the final production commit: 244.950875 seconds of accepted audio, exact decoded PCM, original boundary markers after acknowledgement, ordinary Stop, verified playback/seek, native history and reload. |
+| `vtt-native-manuscript` / `20261127T215129Z-vtt-native-manuscript-e79f0287` and linked `vtt-cold-reopen` / `20261127T215221Z-vtt-cold-reopen-4d0edf14` | `35ed95a94d8721c40988c5bbfcd735476c60948f` | Passed 17 Phase 02 checkpoints, including explicit save failure/retry, native beginning/middle/end insertion, formatting, both viewports, navigation drain, Save As, cold reopen, external-file preview and no unintended capture. |
+
+Each listed completed RUN reports `sourceIdentityUnchanged: true`. The final implementation differs from the 300-second source only in added clock diagnostics, stable normal controls and workbench marker correctness; the inactivity policy is unchanged. The last patch has FULL automated and fresh long-rollover coverage, not a second final-head 300-second hardware claim.
+
+Evidence stays in the external verification workspace under `regression-evidence/ABetterNovelAuthoringEnvironment/narration-vtt/<CASE>/<RUN>/`. Read `run-manifest.json`, `runtime-logs/log-session.json` and `manual-test-results/phase03-acceptance.json` (or `vtt-acceptance.json` for the Phase 02 case). `workbench-case-summary.json` is an explicit caller-owned import for the workbench. All source deltas, desktop state, fixture audio and project data remain local.
+
+Screenshots, under each RUN's `manual-test-results/`, were inspected: `phase03-ready-before.png`, `phase03-progressive-recording.png`, `phase03-off-after.png` and `vtt-workbench-recording.png`. The segment RUN supplies ready/active/after-reload views; after reload it returns to the existing Narration Follow subpanel. The 299/300-second physical-resource assertions are in JSON, not inferred from that screenshot. The final rollover RUN supplies the corrected original-marker workbench view. Screenshots show disposable fixture projects, not an author manuscript. Existing crowded top navigation at the test viewport is not a claim of full visual/accessibility acceptance.
+
+Earlier failures are retained rather than relabeled: `20261127T101320Z-vtt-phase03-segments-04dd9fa2` exposed the final-short-batch pump race; `20261127T150835Z-vtt-phase03-rollover-d56d3542` exhausted a 260-second wall allowance before 240 seconds of audio had actually arrived; `20261127T213740Z-vtt-phase03-rollover-1b60b8b4` exposed the repeatedly replaced Stop control. Each led to a bounded correction and fresh RUN. The capture sample clock and wall clock are separately reported; raising the test allowance did not raise the production cap.
+
+### Measurements and their limits
+
+| Measurement | Observed result | Scope |
+| --- | --- | --- |
+| Initial text | Record click → first canonical text 4,320 ms; VAD confirmation → first visible 2,662 ms / first canonical final 2,766.1 ms | Segment RUN, includes model/fixture startup; not human mouth-to-text latency. |
+| Five-second endpoint | 5,000.1 ms and 5,017.7 ms after last confirmed speech | Wall-clock scheduling observations, not a guaranteed tolerance. |
+| Inactivity release | Off observed at 300,022.7 ms inactivity; capture API teardown acknowledged in 7.4 ms | Chrome fake-device tracks ended, context/port closed, graph disconnected; real device and OS sleep unverified. |
+| Ring / queue | Fixed ring 16,000 bytes; segment RUN queue high-water 50,560 samples / 101,120 bytes; zero pending after completion | PCM allocation, not total process RAM. |
+| Segment disk | Two FLAC files: 240,000 and 163,520 samples; 135,856 and 92,061 bytes, total 227,917 bytes | Exact decoded samples equal ordered submitted PCM; no additional idle files. |
+| Rollover before marker fix | 3,910,907 accepted and processed samples / 244.4316875 s; wall 247.763 s; queue high-water 65,600 samples / 131,200 bytes | RUN `2316abbd`; first range `[15680,3695680)`, next `[3695680,3926587)`. No missing or duplicated submitted samples. |
+| Rollover storage | 3,112,326 + 196,924 = 3,309,250 bytes | RUN `2316abbd`, exact FLAC decode comparison; recognition accuracy at a boundary is a separate question. |
+| Idle observer open | 10.013626 s, renderer task time 0.275686 s, JS heap 58,453,176 → 44,727,876 bytes | Chrome DevTools renderer metrics; not total CPU/RSS or leak acceptance. |
+| Idle observer closed | 10.015469 s, renderer task time 0.245713 s, JS heap 45,784,384 → 44,085,720 bytes | Sequential observations, not a full paired closed/open/playing benchmark. |
+| Sustained process resources | 20.155833 s window; owned RUN descendant CPU delta 25.375 s, including Python 20.453125 s; Python working set 270,237,696 bytes, private 351,961,088 bytes | Windows process snapshots during RUN `2316abbd`, Intel i9-10900KF / 20 logical processors. About 1.26 aggregate CPU cores, not whole-machine percent. Working sets can share pages; do not sum them as unique RAM. |
+
+The process snapshots are retained as that RUN's `manual-test-results/process-metrics.json`. No performance acceptance threshold was invented.
+
+Final RUN `1f3b5dc6`: wall 248.246 s; accepted = processed **3,919,214 samples / 244.950875 s**. Files cover `[15360,3695360)` and `[3695360,3934574)` with no overlap/gap: 230 s and 14.950875 s, 3,112,367 and 204,019 bytes (**3,316,386 bytes total**). Queue peak was 69,440 samples / 138,880 bytes. Source AudioContext was 44.1 kHz; capture time 245.960272 s. Explicit Stop released tracks, context, graph and port; observed API teardown was 60.4 ms. The successor correctly has zero pre-roll and no newly observed onset/confirmation. Workbench markers update after publication, and every FLAC decoded exactly to its ordered submitted PCM.
+
+The production VAD fixture measurements are in `vad-fixture-measurements.json`. Original (498 frames / 333 classifier-positive), −20 dB quiet (498 / 228) and 1.5× rapid speech (332 / 256) each create one segment and retain fixture sample zero. Original/quiet confirmation is sample 7,680; rapid confirmation is 5,760. Silence (500 / 0), synthetic fan (500 / 5) and synthetic keyboard (500 / 74) create no segments with the 160 ms gate. Positive-frame counts are not false-positive/negative rates: there is no human phoneme annotation or representative real-room noise corpus. Cough, door, clipped-onset and physical-device tests remain outstanding.
+
+Automated coverage includes exact 4.9/5/300-second clocks; alternate silence; fixed ring bounds; 250-second sample rollover; duplicate delivery and invalid replay rejection; serialized successor segments during blocked finalization; queue overflow; failed save with prompt hardware release and retry; pending host ownership; shared settings defaults/validation/locks; final-only insertion and segment ID deduplication; 16/44.1/48 kHz capture conversion; spectral tone/impulse/silence normalization; existing project/Follow/editor harness.
+
+The controlled driver uses Chrome's deterministic fake microphone, pinned local Moonshine and the private FLAC codec. Recognition is real; human speech/hardware is not. Source SHA, fixture/hash, assets/PCM hashes, lifecycle metadata, screenshots and explicit assertions are retained in local RUN evidence. `completed` means controller lifecycle only; CASE pass and unchanged source are checked separately.
+
+## Native insertion compatibility
+
+`document.execCommand("insertText")` remains the Phase 02 insertion mechanism so speech goes through the existing native input/history path. The adapter binds a collapsed bookmark, checks original project/scene/editor/text before insertion, calls the existing before-input adapter, checks command success and canonical readback, and refuses unsafe fallback assignment. Multi-segment final deduplication changed; the editor/history architecture did not.
+
+The API is deprecated/non-standard; browser input-event behavior differs, while its undo-buffer preservation remains a reason it is used in existing applications. [MDN's API documentation](https://developer.mozilla.org/en-US/docs/Web/API/Document/execCommand) confirms these limitations. Current Chrome native insertion/undo/redo is exercised here; this is not evidence for every browser/WebView, IME, huge manuscript or arbitrary history depth. A replacement requires the separately scoped editor contract and verification.
+
+## Outstanding acceptance and limitations
+
+- Physical microphone speech, quiet/rapid words on actual devices, unplug/revoke, suspend/resume and OS sleep/power assertions require hardware acceptance. Browser timers cannot guarantee a physical release deadline while the renderer/OS is frozen. There is no OS power-policy change or wake-lock acquisition.
+- Synthetic fan/keyboard fixtures are narrow reproducible tests, not general noise immunity. Real room, door/cough/TV and representative keyboard recordings need validation. WebRTC is not a speaker identifier; background speech may be accepted.
+- Speech-to-text and throughput depend on model/hardware. Exact retained PCM proves transport/file integrity, not perfect recognition or word accuracy at a rollover boundary. Long-form/large-manuscript endurance and agreed performance tolerances remain open.
+- A forced close/crash can lose RAM-only pending audio; an abandoned host reservation can require host restart. Normal navigation stops/finalizes first, and beforeunload warns. Durable cross-process recovery is not approved or implemented.
+- Original runtime traces are bounded and not persisted in project records. Older/reopened recordings can be played and spectrally analyzed but cannot supply missing original VAD/global marker evidence. There is no retrospective VAD recomputation UI.
+- Actual OS folder-window/picker interaction and full screen-reader/accessibility acceptance are not established by headless browser tests.
+- Round 3 active caret repositioning, manual-edit priority, dotted provisional underline and protected selected replacement remain separately approved editor work. Preserve stop-before-editing. No parallel editor/history.
+- Revision-bound manuscript receipts, automatic audio cleanup, shared model-library activation, full refinement, Follow redevelopment and author-facing Recording Studio Analysis remain incomplete/deferred. Round 2 Decisions 14–18 remain unapproved.
+
+## Acceptance register (developer evidence versus remaining gates)
+
+| Case | Evidence / status |
+| --- | --- |
+| ASD-T01 | Automated exact 4.9/5-second resumption and alternate 1-second endpoint pass. Controlled default endpoints measured 5000.1/5017.7 ms after last confirmed speech. |
+| ASD-T02 | Controlled two-segment, 20-second source-pause scenario passed; 500 ms pre-roll on restart, first word recognized, two nonempty files and correct destination. Physical listening remains separate. |
+| ASD-T03 | Controlled real elapsed 299/300-second browser-resource test passed; deterministic test also releases capture while save fails. Physical-device/OS sleep acceptance remains open. |
+| ASD-T04 | Automated never-spoke arm creates no ASR session/file and releases at 300 s. Controlled idle after speech created no further files. Never-spoke physical 300-second case remains unverified. |
+| ASD-T05 | Partial: original, −20 dB and 1.5× fixtures each start one segment and retain sample zero; synthetic silence/fan/keyboard create zero segments. Real rooms, cough/door/TV, clipped-onset and representative devices need acceptance; no general error-rate claim. |
+| ASD-T06 | Deterministic 250-second source/rebased sample continuity and controlled decoded FLAC versus ordered submitted PCM pass. Global markers are ephemeral; upstream hardware capture fidelity is a separate gate. |
+| ASD-T07 | Automated slow finalization/successor buffering, bounded overflow, failed inference/encoder/save/acknowledgement and idempotent retry pass. The Phase 02 regression RUN above also passed explicit browser save failure/retry. |
+| ASD-T08 | Fixed ring and bounded queue pass; real 300-second idle retained no additional files. Renderer heap/task-time and scoped process CPU/working sets measured. Multi-hour endurance/low-resource thresholds remain open. |
+| ASD-T09 | Controlled final-head rollover passed: 244.950875 s, contiguous 230 s + 14.950875 s files, exact decoded PCM, original markers, native history and reload. Exact audio continuity is distinct from recognition accuracy at a cut and unlimited endurance. |
+| ASD-T10 | Automated ownership locks, stale token/frame rejection, startup cancellation and track-end release pass. The Phase 02 regression RUN above passed navigation drain and original-destination checks. Physical unplug/revoke/suspend/forced-close recovery remains partial. |
+| ASD-T11 | Injected alternative adapters and real pinned Moonshine both use the same application lifecycle; provider endpointing is not its authority. Passed in bounded tests. |
+| ASD-T12 | Defaults, disk persistence, invalid values and host locks pass; RHS/User Settings share 7-second configuration and restore 5 through the real UI. |
+| ASD-T13 | Setup/input test/reload do not arm VAD; native STT authoring passed. The Phase 02 regression RUN above passed both viewports. |
+| ASD-T14 | Final deduplication, native undo/redo, exact protected FLAC and project reload pass. The Phase 02 regression RUN above passed Save As/cold reopen. No deletion or revision receipt is claimed. |
+| ASD-T15 | Timings/resource measurements reported with scope; mouth-to-visible latency, full OS costs and agreed performance acceptance remain open. |
+| WB-T01 | Stored-byte/hash/sample verification, playback/pause/seek and plots passed. Directory inventory/containment uses the existing host boundary; visual Windows Explorer opening remains manual. |
+| WB-T02 | Original segment/onset/confirmation/pre-roll markers and decoded sample traces shown. Derived fixture onset retention passed; phoneme annotation and human listening remain partial. |
+| WB-T03 | Shares ASD-T01 evidence; no invented five-second timer trace. |
+| WB-T04 | Exactly two saved files and an unrecorded idle gap verified in the controlled case. |
+| WB-T05 | Shares ASD-T03 browser acknowledgements; actual OS sleep is not inferred from the display. |
+| WB-T06 | Synthetic fixture/idle results and bounded allocation measurements pass in scope; actual-room noise and long-term resource acceptance remain partial. |
+| WB-T07 | Successor PCM during blocked finalization and recovery tested through the production router; physical slow-disk/endurance remains open. |
+| WB-T08 | Controlled final-head rollover passed: 244.950875 s, contiguous 230 s + 14.950875 s files, exact decoded PCM, original markers, native history and reload. |
+| WB-T09 | Automated/browser ownership and recovery checks pass in their stated scope; physical device and forced-close scenarios remain open. |
+| WB-T10 | Known 16/48 kHz tones, impulse, silence, −6.0206 dBFS amplitude and actual Nyquist tests pass; real seek/playhead exercised. Missing original traces are labeled; retrospective VAD recomputation is not implemented. |
+| WB-T11 | Partial: measured observer-open/closed renderer activity and scoped process resources; unchanged ownership and saved output verified. No agreed performance threshold or full paired closed/open/playing benchmark is claimed. |
+| WB-T12 | Disposable RUN isolation, unauthenticated/foreign-origin rejection, bounded read-only observation and no private evidence upload verified. Imported CASE JSON retains its own provenance; supervisor verdicts remain separate. |
+
+## Reproduce the controlled cases
+
+Use an external verification workspace and existing Playwright tooling, a verified local model library and the previously installed private runtime. No installer is invoked by these commands. The speech WAV used here is the mono PCM16/16 kHz Beckett fixture with SHA-256 `e5a26b3d29e5b0bc8dbd72c11d16a3808a4ec0ac45b21f12a27d2a2fe5c5ae61`. It and all generated audio/evidence stay local, outside tracked source.
+
+```text
+npm run repo -- test --changed --level affected --base 947b535d639c729f57caefd828e9522d43549727
+node --experimental-strip-types tools/regression-workspace/vtt-phase03-acceptance.mjs --workspace <verification-workspace> --playwright-root <tooling> --model-root <verified-model-library> --audio-fixture <beckett.wav> --runtime-root <private-runtime> --scenario segments
+node --experimental-strip-types tools/regression-workspace/vtt-phase03-acceptance.mjs --workspace <verification-workspace> --playwright-root <tooling> --model-root <verified-model-library> --audio-fixture <beckett.wav> --runtime-root <private-runtime> --scenario rollover
+node --experimental-strip-types tools/regression-workspace/dictation-acceptance.mjs --workspace <verification-workspace> --playwright-root <tooling> --model-root <verified-model-library> --audio-fixture <beckett.wav> --runtime-root <private-runtime> --storage-failure
+```
+
+Run sequentially: supervisor/browser cases temporarily own this worktree's desktop settings and restore the original bytes in `finally`. Each CASE allocates its own sandbox/manifest/logs through the existing RUN controller. `manual-test-results/workbench-case-summary.json` can be explicitly loaded into the workbench. Do not run fault cases against an author project.
+
+## Changed files and milestone coverage
+
+A defines ephemeral capture/destination contracts and the verified classifier; B implements ring, VAD and clocks; C adds serialized segmentation, recovery and cap rollover; D supplies shared settings and physical resource ownership; E retains native final-only insertion/history; F delivers the observer, reusable analyzer and attributable CASE harness. Implementation exists for A–F. Physical and broader endurance/noise acceptance remains partial as itemized above; this is not an all-cases production sign-off.
+
+Compared with accepted baseline `947b535`, these are the 45 changed paths through documentation closeout. Capture/DSP lives in `services/audio/browser`; host authority in `apps/desktop`; author controls/adapters in `apps/editor`; ephemeral types in `packages/shared-types`; CASE assertions and automated checks remain separate.
+
+```text
+apps/desktop/src/dictation-host.ts
+apps/desktop/src/http-app.ts
+apps/desktop/src/settings.ts
+apps/editor/public/adapters/dictation-capture.js
+apps/editor/public/adapters/dictation-pcm-worklet.js
+apps/editor/public/app.js
+apps/editor/public/features/narration/dictation-controller.js
+apps/editor/public/features/narration/dictation-manuscript.js
+apps/editor/public/features/narration/dictation-panel.js
+apps/editor/public/features/narration/dictation-workbench-bridge.js
+apps/editor/public/features/narration/dictation-workbench.js
+apps/editor/public/shell/editor-chrome.js
+apps/editor/public/styles.css
+apps/editor/public/vtt-workbench.css
+apps/editor/public/vtt-workbench.html
+docs/implementation/active/narration-vtt-phase-03-report.md
+docs/implementation/active/narration-vtt-phase-03-verification-workbench.md
+docs/implementation/active/narration-vtt-phase-03.md
+docs/implementation/active/narration-vtt-requirements-and-decision-tickets.md
+features.md
+packages/shared-types/src/index.ts
+packages/shared-types/src/speech-lifecycle.ts
+services/audio/browser/audio-visualization.js
+services/audio/browser/capture-lifecycle.js
+services/audio/browser/listening-session.js
+services/audio/browser/segment-router.js
+services/audio/browser/spectrum-analysis.js
+services/audio/browser/spectrum-worker.js
+services/audio/browser/vendor/AUTHORS.libfvad
+services/audio/browser/vendor/LICENSE.libfvad
+services/audio/browser/vendor/PATENTS.libfvad
+services/audio/browser/vendor/README.md
+services/audio/browser/vendor/libfvad.wasm
+services/audio/browser/webrtc-vad.js
+services/audio/src/dictation-engine.ts
+test/narration-audio-spectrum-analysis.test.mjs
+test/narration-dictation-capture.test.mjs
+test/narration-dictation-controller.test.mjs
+test/narration-dictation-journal.test.mjs
+test/narration-dictation-manuscript.test.mjs
+test/narration-listening-lifecycle.test.mjs
+test/narration-listening-recovery.test.mjs
+test/narration-listening-settings.test.mjs
+tools/regression-workspace/vtt-phase03-acceptance.mjs
+tools/regression-workspace/vtt-vad-fixtures.mjs
+```

@@ -1,6 +1,6 @@
 # ABE — VTT Phase 03: Application-owned automatic speech detection and recording lifecycle
 
-**Status:** Implementation explicitly authorized by the author's 27 November 2026 “Proceed with Phase 03 implementation” brief, after baseline `947b535`. Milestones A–F and the workbench addendum are in scope. Verification below remains a set of required cases, not claimed results.
+**Status (29 November 2026):** Milestones A–F and the workbench are implemented and developer-verified after baseline `947b535`. See the [implementation report](narration-vtt-phase-03-report.md) for FULL 155/155, real elapsed 300-second release, final-source 244.950875-second rollover and Phase 02 regression evidence. Physical microphone, broader noise/endurance and performance acceptance remain partial. Verification cases below remain contracts; the report records their individual outcomes.
 
 **Execution contract:** implement application-owned local VAD, bounded pre-roll, automatic segments, shared 1–60 second silence setting (default 5), fixed 300-second microphone shutdown, progressive native insertion and the read-only engineering workbench. Preserve explicit initial arm, protected audio, existing editor/history and stop-before-editing. Use the dedicated VTT worktree, supervisor and controlled RUNs; publish cohesive fast-forward commits only. No new project schema or automatic cleanup is authorized. Physical-microphone acceptance must be recorded separately from fixtures.
 **Date:** 27 November 2026
