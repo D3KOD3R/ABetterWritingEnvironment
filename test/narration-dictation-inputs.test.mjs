@@ -12,4 +12,15 @@ export async function runNarrationDictationInputsTest() {
   media.enumerateDevices = async () => []; await change(); assert.equal(inputs.state.devices.length, 0);
   rejectAccess = true; await assert.rejects(inputs.authorize(), /Denied/); assert.match(inputs.state.error, /permission/);
   inputs.dispose();
+  // A browser query can disagree with successful getUserMedia. Preserve that evidence until a real change.
+  let permissionChange;
+  const permission = { state: 'denied', addEventListener(_, fn) { permissionChange = fn; }, removeEventListener() {} };
+  const observed = createDictationInputs({ mediaDevices: media, permissions: { query: async () => permission } });
+  await observed.refresh(); assert.equal(observed.state.permission, 'denied');
+  observed.captureGranted(); await observed.refresh();
+  assert.equal(observed.state.permission, 'granted'); assert.equal(observed.state.error, '');
+  assert.equal(observed.state.queriedPermission, 'denied');
+  permissionChange(); await observed.refresh();
+  assert.equal(observed.state.permission, 'denied', 'actual revocation must invalidate successful capture evidence');
+  observed.dispose();
 }

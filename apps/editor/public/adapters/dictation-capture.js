@@ -1,5 +1,5 @@
 // One microphone stream feeds both inference and retained PCM. Backpressure stops visibly rather than dropping speech.
-export async function startDictationCapture({ deviceId = "", channel = 0, onFrame, onLevel, onFailure, onResources = () => {}, mediaDevices = navigator.mediaDevices }) {
+export async function startDictationCapture({ deviceId = "", channel = 0, onFrame, onLevel, onFailure, onResources = () => {}, onDiagnostic = () => {}, mediaDevices = navigator.mediaDevices }) {
   if (!mediaDevices?.getUserMedia || !globalThis.AudioWorkletNode) throw new Error("AudioWorklet microphone capture is unavailable.");
   let stream, context, source, node, stopped = false, resolveStop, stopping;
   let disconnected = false, portClosed = false;
@@ -13,13 +13,16 @@ export async function startDictationCapture({ deviceId = "", channel = 0, onFram
   };
   try {
     stream = await mediaDevices.getUserMedia({ audio: { ...(deviceId ? { deviceId: { exact: deviceId } } : {}), channelCount: { ideal: channel + 1 }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
+    onDiagnostic("dictation.capture.negotiated", { requestedChannel: channel, requestedChannelCount: channel + 1, channelCount: settings.channelCount, sampleRate: settings.sampleRate, echoCancellation: settings.echoCancellation });
     context = new AudioContext();
     if (context.sampleRate < 16000) throw new Error("This input sample rate is below 16 kHz.");
     await context.audioWorklet.addModule(new URL("./dictation-pcm-worklet.js", import.meta.url));
     node = new AudioWorkletNode(context, "abe-dictation-pcm", { processorOptions: { channel }, numberOfInputs: 1, numberOfOutputs: 1 });
     node.port.onmessage = ({ data }) => {
+      if (data.inputChannels !== undefined) { onDiagnostic("dictation.capture.worklet-channels", { inputChannels: data.inputChannels, selectedChannel: data.selectedChannel }); return; }
       if (data.stopped) { resolveStop?.(); return; }
-      if (data.error) { onFailure(new Error(data.error)); return; }
+      if (data.error) { onDiagnostic("dictation.capture.worklet-error", { message: data.error, requestedChannel: channel }); onFailure(new Error(data.error)); return; }
       if (data.level !== undefined) onLevel(data);
       else if (data.pcm) { try { onFrame(data); } finally { node.port.postMessage("ack"); } }
     };
@@ -42,5 +45,5 @@ export async function startDictationCapture({ deviceId = "", channel = 0, onFram
         return stopping;
       },
     };
-  } catch (error) { await released(); throw error; }
+  } catch (error) { onDiagnostic("dictation.capture.start-failed", { name: error.name, message: error.message, requestedChannel: channel }); await released(); throw error; }
 }

@@ -23,6 +23,7 @@ export function createDictationController({ state, persistence, mediaService, re
     return view.readiness;
   }
   const inputs = inputFactory({ changed(input) {
+    trace("dictation.input.observed", { permission: input.permission, queriedPermission: input.queriedPermission, deviceCount: input.devices.length, selectedDeviceAvailable: !view.deviceId || input.devices.some(d => d.deviceId === view.deviceId), channels: input.channels });
     Object.assign(view, { devices: input.devices, permission: input.permission, inputError: input.error, channels: input.channels });
     if (view.active && (input.permission === "denied" || (view.deviceId && !input.devices.some(d => d.deviceId === view.deviceId)))) fail(new Error("Microphone disconnected or permission revoked."));
     panel();
@@ -123,8 +124,8 @@ export function createDictationController({ state, persistence, mediaService, re
     try {
       if (test) {
         testOwner = await request("arm", { kind: "input-test" });
-        capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onFrame() {}, onResources(resources) { view.testResources = resources; } });
-        view.active = true; view.status = "Testing input · microphone on · no recording";
+        capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onDiagnostic: trace, onFrame() {}, onResources(resources) { view.testResources = resources; } });
+        view.active = !captureFailure; if (!captureFailure) view.status = "Testing input · microphone on · no recording";
       } else {
         listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot },
           silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, saveRecording: view.saveRecording,
@@ -133,7 +134,8 @@ export function createDictationController({ state, persistence, mediaService, re
           async save(record) { await persistence.saveDictationSession(record, originalRoot); trace("dictation.session.saved", { sampleCount: record.sampleCount, bytes: record.recording.bytes }); },
         });
       }
-      await devices(); view.permission = "granted"; view.busy = false;
+      if (!captureFailure) inputs.captureGranted?.();
+      await devices(); view.busy = false;
       if (cancelStart) { if (test) await capture?.stop(); else await listening.stop(); }
       panel();
     } catch (error) {
@@ -155,7 +157,7 @@ export function createDictationController({ state, persistence, mediaService, re
         await capture?.stop(); capture = null; view.active = false;
         if (testOwner) { await request("disarm", testOwner); testOwner = null; }
         if (view.inputTested && !view.settings?.setupComplete) await request("settings", { setupStage: Math.max(2, view.settings?.setupStage || 1) });
-        view.testing = false; view.locked = false; view.status = "Input test stopped · microphone off";
+        view.testing = false; view.locked = false; view.status = captureFailure ? `Recovery required: ${captureFailure} - microphone off` : "Input test stopped · microphone off";
       } else if (listening) {
         if (view.recovery) await listening.retry(); else await listening.stop();
         observe(listening.snapshot());

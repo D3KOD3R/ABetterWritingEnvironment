@@ -8,13 +8,13 @@ export async function runNarrationDictationControllerTest() {
   globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
   globalThis.window = { addEventListener() {} };
   try {
-    let releaseStart, captureStopped = 0, armed = 0, disarmed = 0, saved = 0;
+    let captureFailureCallback, releaseStart, captureStopped = 0, armed = 0, disarmed = 0, saved = 0;
     const state = { activePane: "narration", narrationSubpanel: "stt", projectFileStorageMode: "desktop-package", projectFilePath: "original-package", selectedSceneId: "scene", workspace: { project: { id: "project" } } };
     const controller = createDictationController({ state, render() {}, isFollowActive: () => false,
       inputFactory: () => ({ refresh: async () => {}, state: {} }),
       persistence: { async saveDictationSession() { saved++; } },
       listeningFactory: options => startListeningSession({ ...options, vadFactory: async () => ({ dispose() {}, snapshot: () => ({}) }), timers: { setInterval() {}, clearInterval() {} } }),
-      beginCapture: async ({ onResources }) => { onResources?.({ tracks: [{ readyState: "live" }], contextState: "running" }); return { async stop() { captureStopped++; onResources?.({ tracks: [{ readyState: "ended" }], contextState: "closed" }); } }; },
+      beginCapture: async ({ onResources, onFailure }) => { captureFailureCallback = onFailure; onResources?.({ tracks: [{ readyState: "live" }], contextState: "running" }); return { async stop() { captureStopped++; onResources?.({ tracks: [{ readyState: "ended" }], contextState: "closed" }); } }; },
       request: async action => {
         if (action === "arm") { armed++; if (armed === 1) return new Promise(resolve => { releaseStart = () => resolve({ ownerId: "owner", captureEpoch: "epoch" }); }); return { ownerId: "input" }; }
         assert.equal(action, "disarm"); disarmed++; return {};
@@ -33,6 +33,13 @@ export async function runNarrationDictationControllerTest() {
     await controller.handle("dictation-test", {}); assert.equal(state.dictationView.testing, true);
     await controller.stopTest(); assert.equal(captureStopped, 2); assert.equal(saved, 0);
     assert.equal(state.dictationView.locked, false); assert.equal(controller.isActive(), false);
+    // Hardware release must not turn an actionable failure into an ordinary successful stop.
+    await controller.handle("dictation-test", {});
+    captureFailureCallback(new Error("Selected input channel is unavailable."));
+    await controller.stopTest();
+    assert.equal(state.dictationView.active, false);
+    assert.equal(state.dictationView.recovery, true);
+    assert.match(state.dictationView.status, /Recovery required: Selected input channel is unavailable/);
     assert.match(renderDictationTransport({ armed: true, active: true }), /is-listening/);
     assert.match(renderDictationTransport({ armed: true, active: true, recording: true }), /is-recording/);
     assert.doesNotMatch(renderDictationTransport({ armed: false, active: false, busy: true }), /is-recording|is-ready/);

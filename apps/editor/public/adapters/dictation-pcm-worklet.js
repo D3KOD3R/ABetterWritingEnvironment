@@ -19,6 +19,7 @@ class DictationPcmProcessor extends AudioWorkletProcessor {
   }
   process(inputs) {
     if (this.stopped) return false;
+    if (!this.reportedChannels && inputs[0]?.length) { this.reportedChannels = true; this.port.postMessage({ inputChannels: inputs[0].length, selectedChannel: this.channel }); }
     const input = inputs[0]?.[this.channel];
     if (!input) { if (inputs[0]?.length) { this.port.postMessage({ error: "Selected input channel is unavailable." }); return false; } return true; }
     let peak = 0, sum = 0;
