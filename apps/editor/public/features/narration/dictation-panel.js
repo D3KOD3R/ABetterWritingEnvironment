@@ -41,7 +41,7 @@ export function renderDictationTransport(view = {}) {
   const label = retry ? "Recovery required · Retry" : view.testing ? "Testing input · Stop" : view.importing ? "Transcribing audio…" : view.recording && view.active ? "Recording · Stop" : view.armed && view.active ? `Listening · Stop${view.finalizing ? " · Saving" : ""}` : view.busy || owns ? "Starting / finalizing…" : ready ? "Microphone ready" : "Setup / readiness required";
   const color = view.active && !view.testing ? "is-recording" : view.testing && view.active ? "is-testing" : ready ? "is-ready" : "";
   const message = view.status || (view.readiness?.reasons || []).map(r => r.text).join(" ") || "Complete speech setup in Narration + Voice.";
-  return `<div data-dictation-transport><button class="dictation-microphone ${color}" data-action="${action}" title="${e(message)}"><svg class="dictation-microphone-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg> ${label}</button></div>`;
+  return `<div data-dictation-transport><button class="dictation-microphone ${color}" data-action="${action}" title="${e(message)}"><span aria-hidden="true">🎙</span> ${label}</button></div>`;
 }
 export function renderReadiness(view) {
   if (view.active || view.busy) return `<div data-dictation-readiness role="status"><strong>${view.testing ? "Testing microphone" : view.recording ? "Recording speech" : view.active ? "Listening · microphone on" : "Preparing / finalizing"}</strong><p>Stop capture before editing the manuscript or changing speech configuration.</p></div>`;
