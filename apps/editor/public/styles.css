@@ -16158,8 +16158,10 @@ aside#binder-slot {
 .dictation-attention { outline-offset: -2px; box-sizing: border-box; outline: 2px solid var(--signal); border-radius: .6rem; padding: .5rem; animation: dictation-guide 1.8s ease-in-out infinite; }
 @keyframes dictation-guide { 50% { box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--signal) 20%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .dictation-attention { animation: none; } }
-.dictation-provisional-projection { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; color: var(--ink); }
+.dictation-provisional-projection { box-sizing: border-box; padding: inherit; display: flex; justify-content: center; align-items: flex-start; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; color: var(--ink); }
 .dictation-projecting > textarea, .dictation-projecting > .editor-inline-format-layer, .dictation-projecting > .editor-diagnostic-layer { opacity: 0; }
+/* The clone replaces the native glyphs; its plain-text base must not inherit the decorative layer transparency. */
+.dictation-provisional-projection > .editor-inline-format-layer__content { color: var(--ink); }
 .dictation-provisional-word { text-decoration: underline dotted; text-underline-offset: .2em; }
 
 /* Reserve the header's right rail for the word count and compact transport; wrap on narrow screens. */

@@ -32,7 +32,7 @@ export function createDictationTextSession({ read, insert, offset }) {
   };
 }
 export function createDictationManuscript({ state, getText, beforeInput }) {
-  let surface, session, identity, overlay, bookmark;
+  let surface, session, identity, overlay, bookmark, projection;
   const current = () => document.querySelector('textarea[data-edit-field="editor-text"]');
   const remember = event => {
     const target = event.target;
@@ -40,14 +40,29 @@ export function createDictationManuscript({ state, getText, beforeInput }) {
       bookmark = { surface: target, sceneId: target.dataset.sceneId, offset: target.selectionStart, end: target.selectionEnd };
   };
   for (const name of ["mouseup", "keyup", "select", "focusin"]) document.addEventListener(name, remember);
-  function clearProjection() { overlay?.remove(); overlay = null; surface?.closest(".editor-document-body")?.classList.remove("dictation-projecting"); }
+  function clearProjection() {
+    overlay?.remove(); overlay = null; projection = null;
+    surface?.closest(".editor-document-body")?.classList.remove("dictation-projecting");
+  }
+  function alignProjection() {
+    if (!projection) return;
+    const { content } = projection, style = getComputedStyle(surface);
+    for (const key of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "textIndent", "paddingTop", "paddingLeft", "paddingRight", "paddingBottom", "boxSizing", "wordBreak", "overflowWrap", "tabSize"]) content.style[key] = style[key];
+    content.style.whiteSpace = "pre-wrap"; content.style.width = `${surface.clientWidth}px`;
+    content.style.transform = `translate(${-surface.scrollLeft}px, ${-surface.scrollTop}px)`;
+  }
   function project(result) {
-    clearProjection();
-    if (!result.provisional) return;
+    if (!result.provisional) { clearProjection(); return; }
+    // Recognition revises the same span often. Clone/walk the manuscript only when
+    // canonical text or the insertion position changes, never for every partial.
+    if (projection?.text === result.text && projection.cursor === result.cursor) {
+      projection.span.textContent = result.provisional; alignProjection(); return;
+    }
     const body = surface.closest(".editor-document-body");
     const formatted = body.querySelector(".editor-inline-format-layer__content");
-    overlay = document.createElement("div"); overlay.className = "dictation-provisional-projection"; overlay.setAttribute("aria-hidden", "true");
+    const nextOverlay = document.createElement("div"); nextOverlay.className = "dictation-provisional-projection"; nextOverlay.setAttribute("aria-hidden", "true");
     const content = formatted?.cloneNode(true) || document.createElement("div");
+    content.classList.add("editor-inline-format-layer__content");
     if (content.textContent !== result.text) content.textContent = result.text;
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
     let node, remaining = result.cursor;
@@ -57,12 +72,13 @@ export function createDictationManuscript({ state, getText, beforeInput }) {
       remaining -= node.length;
     }
     if (!span.parentNode) content.append(span);
-    const style = getComputedStyle(surface);
-    for (const key of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "textIndent", "paddingTop", "paddingLeft", "paddingRight", "paddingBottom", "boxSizing", "wordBreak", "overflowWrap", "tabSize"]) content.style[key] = style[key];
-    content.style.whiteSpace = "pre-wrap"; content.style.width = `${surface.clientWidth}px`;
-    content.style.transform = `translate(${-surface.scrollLeft}px, ${-surface.scrollTop}px)`;
-    overlay.append(content); body.append(overlay); body.classList.add("dictation-projecting");
+    projection = { content, span, text: result.text, cursor: result.cursor };
+    alignProjection(); nextOverlay.append(content);
+    // Publish a complete visible projection in one turn before hiding the originals.
+    // Keeping the original layers hidden avoids duplicate glyphs and mismatched wrapping.
+    overlay?.remove(); overlay = nextOverlay; body.append(overlay); body.classList.add("dictation-projecting");
   }
+  const resize = typeof ResizeObserver === "function" ? new ResizeObserver(alignProjection) : null;
   return {
     begin() {
       surface = current();
@@ -78,14 +94,14 @@ export function createDictationManuscript({ state, getText, beforeInput }) {
           if (!document.execCommand("insertText", false, text)) throw new Error("Native undo-preserving speech insertion is unavailable in this browser.");
         } finally { surface.readOnly = true; }
       } });
-      surface.readOnly = true;
+      surface.readOnly = true; surface.addEventListener("scroll", alignProjection); resize?.observe(surface);
     },
     apply(events) {
       if (!session) return;
       if (state.workspace?.project?.id !== identity.projectId || state.selectedSceneId !== identity.sceneId || state.projectFilePath !== identity.root) throw new Error("Dictation destination changed. Original audio and transcript are protected.");
       project(session.apply(events));
     },
-    finish() { clearProjection(); if (surface?.isConnected) surface.readOnly = false; session = null; },
+    finish() { surface?.removeEventListener("scroll", alignProjection); resize?.disconnect(); clearProjection(); if (surface?.isConnected) surface.readOnly = false; session = null; },
     isActive: () => Boolean(session),
   };
 }

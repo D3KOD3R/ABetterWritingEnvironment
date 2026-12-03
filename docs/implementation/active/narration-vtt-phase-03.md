@@ -8,6 +8,21 @@
 **Predecessor:** [Phase 02 native manuscript dictation](narration-vtt-phase-02.md) and [implementation report](narration-vtt-phase-02-report.md).
 **Decision source:** Grill Me Round 3 Decision 5 and subsequent author amendments on VAD, buffering, storage and microphone inactivity.
 
+## WP-04 execution and insertion-anchor transition contract (3 December 2026)
+
+Scope: MT-007 continuous provisional manuscript visibility and MT-008 single-click relocation in the same scene. Verify `feature/narration-vtt` HEAD, use the existing native editor/history, Phase 03 router and controlled disposable browser RUNs. No manual edits during capture, selected replacement, refinement, new schema, audio deletion or main merge. Physical author acceptance requires the author's retest.
+
+Before implementation, the selected boundary contract is:
+
+- Insertion anchors are ephemeral session state, never semantic project data or persistence DTOs. Project, scene and package identity remain immutable for the capture session.
+- A collapsed single click creates a monotonic anchor ID at a validated canonical offset. It synchronously closes the current logical segment at the latest accepted PCM sample. The next accepted frame belongs to the new anchor; no physical microphone, worklet, VAD or owner restart occurs.
+- Already accepted audio, partials and delayed finals keep the segment's captured anchor. The ordered Phase 03 router carries this metadata through editor publication; it must never substitute the newest cursor for an older result.
+- Continuous speech starts a successor at the exact cut without duplicate pre-roll or reconfirmation loss. While listening, a pending VAD candidate/pre-roll is sealed under the previous anchor before changing the destination; pure idle creates no file. Cursor relocation does not reset the inactivity clock.
+- Native final insertions advance their own cursor and rebase every other live anchor at/after the insertion. Equal-position anchors use creation order so older speech precedes newer speech. Deduplication includes segment identity. Provisional text remains outside canonical state/history and is projected at its own anchor; the visible caret marks the active destination.
+- Pointer selection is resolved before a relocation. Programmatic selection changes made by native speech insertion never create an anchor. A non-collapsed selection cannot replace text. Invalid identity/content or bounded queue overflow follows existing visible recovery and protected-audio rules; no silent speech discard.
+
+Verification: targeted supervisor manuscript/lifecycle/controller tests, browser computed styles and screenshots before/after, delayed finalization and duplicate events, continuous sample boundaries, both authoring surfaces/themes, formatted/long scenes, scroll, native history, Save/cold reopen, then FULL integration verification. Existing unrelated working-tree changes must remain unstaged.
+
 ## Phase 03 verification addendum
 
 [Developer engineering and reliability verification workbench](narration-vtt-phase-03-verification-workbench.md) is an additional Phase 03 deliverable requested by the author. Establish its telemetry contracts during milestones A–E and deliver its playback waterfall, recordings-folder access and evidence workflow during milestone F. Its WB-T01–T12 proof cases supplement ASD-T01–T15; neither replaces the repository supervisor or controlled RUN evidence. All existing Phase 03 scope, retention and authorization gates remain intact.
