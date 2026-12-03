@@ -30,7 +30,7 @@ export function createCaptureLifecycle({ epoch, destination, silenceSeconds = 5,
   const ring = createPcmRing();
   const armedAt = now();
   let armed = true, lastSpeech = armedAt, lastNow = armedAt, lastEnd = 0, lastClosedEnd = 0, sourceRate = 0;
-  let segment = null, number = 0, speechRun = 0, onset = 0, candidateAt = 0, lastSpeechSample = 0, lastDecision = null;
+  let segment = null, number = 0, speechRun = 0, onset = 0, candidateAt = 0, lastSpeechSample = 0, lastDecision = null, continueAtBoundary = false;
   const events = [], decisions = []; let traceDropped = 0, decisionAt = -Infinity;
   function transition(type, detail = {}) {
     const event = { type, epoch, at: lastNow, sample: lastEnd, ...detail };
@@ -80,6 +80,9 @@ export function createCaptureLifecycle({ epoch, destination, silenceSeconds = 5,
       // The next frame's speech decision belongs to the successor, not the closed file.
       // A rollover is an exact file boundary; it supplies no new onset/confirmation observation.
       if (segment && frame.endSample - segment.startSample > maxSegmentSamples) { close("sample-cap-rollover"); begin(frame.startSample); }
+      // A cursor cut during confirmed speech continues at the very next accepted frame.
+      // No new VAD debounce/pre-roll may duplicate or omit samples across this boundary.
+      if (continueAtBoundary) { begin(frame.startSample); continueAtBoundary = false; }
       if (decision.speech) { if (!speechRun) { onset = frame.startSample; candidateAt = time; } speechRun++; } else speechRun = 0;
       const validSpeech = speechRun >= SPEECH_CONFIRM_FRAMES;
       if (validSpeech) { lastSpeech = time; lastSpeechSample = frame.endSample; }
@@ -94,6 +97,24 @@ export function createCaptureLifecycle({ epoch, destination, silenceSeconds = 5,
       tick(time);
     },
     tick,
+    relocate(next) {
+      clock(now());
+      if (!armed) throw new Error("Microphone is no longer listening.");
+      if (["projectId", "sceneId", "activeProjectRoot"].some(key => next[key] !== destination?.[key]) || !Number.isInteger(next.anchorId) || next.anchorId <= (destination?.anchorId ?? 0)) throw new Error("Invalid dictation destination transition.");
+      // A still-unconfirmed speech onset belongs to the old cursor too. Seal its
+      // bounded pre-roll rather than redirecting or dropping it when the click arrives.
+      if (!segment && speechRun > 0) {
+        const pre = ring.snapshot(lastClosedEnd);
+        if (pre.pcm.length) { begin(pre.startSample); audio({ ...pre, sourceSampleRate: sourceRate, sourceStartSample: Math.ceil(pre.startSample * sourceRate / CAPTURE_RATE), sourceEndSample: Math.ceil(pre.endSample * sourceRate / CAPTURE_RATE) }); }
+      }
+      continueAtBoundary = Boolean(segment) || continueAtBoundary;
+      close("insertion-anchor-change");
+      destination = { ...next };
+      // Idle ring history is scoped to the preceding destination. Preserve the clock,
+      // but never borrow its pre-roll for a newly clicked anchor.
+      lastClosedEnd = lastEnd; ring.clear();
+      transition("anchor-change", { destination: { ...destination } });
+    },
     disarm(reason = "explicit-stop") { clock(now()); release(reason); },
     snapshot: () => ({ armed, phase: !armed ? "off" : segment ? "recording" : "listening", epoch, destination, segment: segment && { ...segment }, armedAt, lastSpeech, lastSpeechSample, now: lastNow, inactivityMs: lastNow - lastSpeech, shutdownMs: SHUTDOWN_MS, silenceSeconds, confirmationFrames: SPEECH_CONFIRM_FRAMES, lastSample: lastEnd, ring: ring.metrics(), vad: lastDecision, events: [...events], decisions: [...decisions], traceDropped }),
   };

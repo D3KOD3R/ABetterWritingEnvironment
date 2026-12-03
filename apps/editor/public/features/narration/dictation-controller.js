@@ -118,7 +118,10 @@ export function createDictationController({ state, persistence, mediaService, re
     if (starting || view.active || view.busy || view.locked || view.settingBusy || listening && !listening.isFinished() || isFollowActive()) throw new Error("Stop or recover the current microphone workflow first.");
     if (!test && !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt")) throw new Error("Open a manuscript authoring viewport first.");
     if (!test && !readiness().ready) throw new Error(readiness().reasons.map(r => r.text).join(" "));
-    if (!test && manuscript) { if (!view.settings?.setupComplete || view.setupOpen) throw new Error("Complete speech setup first."); manuscript.begin(); }
+    if (!test && manuscript) { if (!view.settings?.setupComplete || view.setupOpen) throw new Error("Complete speech setup first."); manuscript.begin({ relocate(anchorId) {
+      if (!listening || starting || !view.armed) throw new Error("Wait for microphone startup or finish stopping before moving the dictation cursor.");
+      listening.relocate({ projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: state.projectFilePath, anchorId });
+    }, onError: fail }); }
     cancelStart = false; captureFailure = ""; view.recovery = false; view.testing = test; view.busy = true; view.status = "Starting microphone…"; panel();
     originalRoot = state.projectFilePath; view.events = []; view.sampleCount = 0;
     try {
@@ -127,10 +130,10 @@ export function createDictationController({ state, persistence, mediaService, re
         capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onDiagnostic: trace, onFrame() {}, onResources(resources) { view.testResources = resources; } });
         view.active = !captureFailure; if (!captureFailure) view.status = "Testing input · microphone on · no recording";
       } else {
-        listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot },
+        listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot, anchorId: 0 },
           silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, saveRecording: view.saveRecording,
           request, captureFactory: beginCapture, onLevel: level, log: trace, changed: observe,
-          insert(events) { view.events = events; manuscript?.apply(events); },
+          insert(events, meta) { view.events = events; manuscript?.apply(events, meta); },
           async save(record) { await persistence.saveDictationSession(record, originalRoot); trace("dictation.session.saved", { sampleCount: record.sampleCount, bytes: record.recording.bytes }); },
         });
       }

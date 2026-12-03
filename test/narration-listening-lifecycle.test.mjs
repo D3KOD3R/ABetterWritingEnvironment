@@ -82,6 +82,20 @@ export async function runNarrationListeningLifecycleTest() {
   time += 1000; custom.tick(); assert.equal(custom.snapshot().phase, "listening");
   assert.throws(() => custom.tick(time - 1), /Non-monotonic/);
 
+  // A click during VAD confirmation seals already accepted onset at the old anchor.
+  // Subsequent audio must start exactly at the cut, without borrowing old pre-roll.
+  let cutTime=0;const cutEvents=[],cutNext=source();
+  const cut=createCaptureLifecycle({epoch:'cut',destination:{projectId:'p',sceneId:'s',activeProjectRoot:'root',anchorId:0},now:()=>cutTime,emit:e=>cutEvents.push(e)});
+  for(let i=0;i<3;i++){cutTime+=20;cut.feed(cutNext(),{speech:true});}
+  assert.throws(()=>cut.relocate({projectId:'other',sceneId:'s',activeProjectRoot:'root',anchorId:1}),/Invalid/);
+  cut.relocate({projectId:'p',sceneId:'s',activeProjectRoot:'root',anchorId:1});
+  for(let i=0;i<8;i++){cutTime+=20;cut.feed(cutNext(),{speech:true});}
+  cut.disarm();
+  const cutSegments=cutEvents.filter(e=>e.type==='segment-close').map(e=>e.segment);
+  assert.equal(cutSegments.length,2);assert.equal(cutSegments[0].endSample,960);assert.equal(cutSegments[1].startSample,960);
+  assert.deepEqual(cutSegments.map(s=>s.destination.anchorId),[0,1]);
+  assert.equal(cutEvents.filter(e=>e.type==='audio').reduce((n,e)=>n+e.frame.pcm.length,0),3520);
+
   // Failed acknowledgement retries publication stage only, preserving ordering and exact rebasing.
   let acknowledgements = 0, saves = 0, finalizes = 0; const sent = [], opened = [];
   const router = createSegmentRouter({

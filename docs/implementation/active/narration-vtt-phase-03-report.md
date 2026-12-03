@@ -193,3 +193,15 @@ test/narration-listening-settings.test.mjs
 tools/regression-workspace/vtt-phase03-acceptance.mjs
 tools/regression-workspace/vtt-vad-fixtures.mjs
 ```
+
+## WP-04 integration checkpoint — 3 December 2026
+
+MT-007 was reproduced before correction in Chrome RUN `20261203T044847Z-vtt-wp04-diagnosis-ff963fd5`: the cloned `.editor-inline-format-layer__content` computed both color and text fill to transparent while `.dictation-projecting` hid the native textarea. The screenshot was blank. The replacement also lacked the editor body's padding. Explicit projection text color and mirrored body geometry fix these source-specific causes without showing two overlapping manuscript layers.
+
+MT-008's controller discarded the router metadata and its text session owned one cursor; the bookmark handler excluded all active sessions. WP-04 adds ephemeral anchor IDs, logical sample boundaries, metadata forwarding, offset rebasing, native projected-position hit testing and an active caret. The [execution contract](narration-vtt-phase-03.md#wp-04-execution-and-insertion-anchor-transition-contract-3-december-2026) was written before implementation. No microphone restart, parallel history/persistence, new durable DTO or audio deletion is introduced.
+
+Changed implementation owners: `dictation-manuscript.js`, `dictation-controller.js`, editor `styles.css`, audio `capture-lifecycle.js` and `listening-session.js`. Existing router ordering is reused unchanged. Tests extend manuscript, controller, lifecycle and recovery fixtures; the desktop CSS assertion now distinguishes the base decorative layer from the dictation replacement. `vtt-editor-acceptance.mjs` owns deterministic browser cases through the existing RUN controller. On older controllers it requires an explicitly disposable worktree for legacy local settings and restores those settings on ordinary completion; newer isolated application-data RUNs are supported without changing controller infrastructure.
+
+Targeted supervisor tests passed. Initial dirty FULL `20261203T091634-36e3` passed 155/156; its sole failure was the overbroad CSS assertion, subsequently narrowed and passed in `20261203T091958-28f3`. Browser/real-model RUNs and physical acceptance status are recorded in the [branch-local register](narration-vtt-requirements-and-decision-tickets.md#wp-04-manual-acceptance-register--3-december-2026). The final clean-source checkpoint is recorded below after execution.
+
+Limits: physical author acceptance remains pending for both tickets. Segment cuts retain exact audio samples but can split a spoken word across recognizer sessions; no word-accuracy or physical-device continuity claim follows from deterministic fixtures. Existing bounded queue overflow and RAM-only pending recovery limitations remain. Long-scene partial-update timings exclude browser paint/layout and recognition; bulk creation of a 600-paragraph fixture did not complete before its test was interrupted, prior to dictation. No main merge is performed.

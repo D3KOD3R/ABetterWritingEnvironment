@@ -43,17 +43,22 @@ export async function runNarrationDictationControllerTest() {
     assert.match(renderDictationTransport({ armed: true, active: true }), /is-listening/);
     assert.match(renderDictationTransport({ armed: true, active: true, recording: true }), /is-recording/);
     assert.doesNotMatch(renderDictationTransport({ armed: false, active: false, busy: true }), /is-recording|is-ready/);
-    let observe, replacements = 0;
+    let observe, replacements = 0, anchorCallbacks, listeningOptions, relocated, applied;
     const transport = { set outerHTML(_value) { replacements++; } };
     document.querySelector = selector => selector === '[data-dictation-transport]' ? transport : null;
     const steadyState = { ...state, workspace: { project: { id:'project' } } };
     const steady = createDictationController({ state:steadyState,render(){},isFollowActive:()=>false,inputFactory:()=>({refresh:async()=>{},state:{}}),
-      listeningFactory:async options=>{observe=options.changed;return {isFinished:()=>false};},
+      manuscript:{begin(options){anchorCallbacks=options;},apply(events,meta){applied={events,meta};}},
+      listeningFactory:async options=>{listeningOptions=options;observe=options.changed;return {isFinished:()=>false,relocate(next){relocated=next;}};},
     });
     Object.assign(steadyState.dictationView,{model:{ready:true},runtime:{ready:true,recordingReady:true},settings:{liveModelId:'model',setupComplete:true},permission:'granted',devices:[{deviceId:'default'}]});
     await steady.handle('dictation-record',{});
     const snapshot={lifecycle:{armed:true,phase:'recording'},router:{queueSegments:1,stages:[],completed:[]},resources:{tracks:[{readyState:'live'}],contextState:'running'}};
     observe(snapshot);const rendered=replacements;
+    anchorCallbacks.relocate(1);
+    assert.deepEqual(relocated,{projectId:'project',sceneId:'scene',activeProjectRoot:'original-package',anchorId:1});
+    const metadata={id:'segment',destination:relocated},events=[{utteranceId:'1',status:'final',text:'words'}];
+    listeningOptions.insert(events,metadata);assert.deepEqual(applied,{events,meta:metadata},'controller must preserve router destination metadata');
     for(let i=0;i<100;i++)observe({...snapshot,transportCalls:i});
     assert.equal(replacements,rendered,'frame telemetry must leave the author’s active Stop control stable');
   } finally {

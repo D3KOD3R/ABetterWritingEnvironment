@@ -1353,7 +1353,8 @@ export async function runDesktopApplicationTest() {
   const darkInlineDraftProofSelectionRule = styles.body.match(/:root\[data-theme="dark"\] \.editor-document-input\.has-inline-format-projection\.is-draft-proofing::selection\s*{(?<body>[\s\S]*?)}/)?.groups?.body ?? "";
   const projectionLayerPaddingRule = styles.body.match(/\.editor-draft-proof-layer,\s*\.editor-narration-recording-layer,\s*(?:\.editor-narration-follow-layer,\s*)?\.editor-spellcheck-layer,\s*\.editor-diagnostic-layer\s*{(?<body>[\s\S]*?)}/)?.groups?.body ?? "";
   const inlineFormatLayerRule = styles.body.match(/\.editor-inline-format-layer\s*{(?<body>[\s\S]*?)}/)?.groups?.body ?? "";
-  const inlineFormatContentRules = [...styles.body.matchAll(/\.editor-inline-format-layer__content\s*{(?<body>[\s\S]*?)}/g)]
+  // Base decoration stays transparent; the dictation replacement has its own visible rule.
+  const inlineFormatContentRules = [...styles.body.matchAll(/^\.editor-inline-format-layer__content\s*{(?<body>[\s\S]*?)}/gm)]
     .map((match) => match.groups?.body ?? "");
   const inlineFormatContentRule = inlineFormatContentRules[inlineFormatContentRules.length - 1] ?? "";
   const boldInlineFormatRule = styles.body.match(/\.editor-inline-format-bold\s*{(?<body>[\s\S]*?)}/)?.groups?.body ?? "";

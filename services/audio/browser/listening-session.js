@@ -86,6 +86,10 @@ export async function startListeningSession({ destination, silenceSeconds = 5, d
       isFinished: () => finished,
       async stop() { await releaseHardware(); lifecycle.disarm("explicit-stop"); await drain(); },
       async retry() { await releaseHardware(); await router.retry(); error = ""; await drain(); },
+      relocate(next) {
+        if (error || releasing || !lifecycle.isArmed()) throw new Error("Dictation is stopping or requires recovery; the insertion anchor was not moved.");
+        lifecycle.relocate(next); update(true);
+      },
       checkDeadline() { lifecycle.tick(); },
     };
   } catch (cause) {

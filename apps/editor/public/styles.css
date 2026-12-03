@@ -16170,3 +16170,6 @@ aside#binder-slot {
   .scene-editor-context:has([data-dictation-transport]) { grid-template-columns: minmax(0, 1fr); }
   .scene-editor-context__meta--right:has([data-dictation-transport]) { justify-self: stretch; }
 }
+
+/* A single render-only caret marks the active speech anchor even while an older segment finalizes. */
+.dictation-insertion-caret { display: inline-block; width: 0; height: 1em; border-left: 1px solid var(--accent-deep); margin-left: -1px; vertical-align: text-bottom; }
