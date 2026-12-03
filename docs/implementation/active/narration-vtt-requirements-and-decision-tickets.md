@@ -10,6 +10,21 @@ The author's “Proceed with Phase 03 implementation” brief authorizes milesto
 
 Implementation includes an independent bundled classifier, fixed 500 ms ring, bounded ordered successor queue, 230-second rollover before the 240-second backend cap, shared 1–60 second silence, explicit resource acknowledgements and the read-only workbench. The revised 160 ms confirmation passed the bounded quiet/rapid/synthetic-noise fixtures and real elapsed 300-second Chrome fake-device case. A final-source real-model run retained 244.950875 seconds of exact PCM across contiguous files. These are developer results, not physical-device acceptance. The [Phase 03 implementation report](narration-vtt-phase-03-report.md) records each ASD/WB gate, exact source/RUN identities, measurements, screenshots and all 45 changed paths.
 
+### WP-03 manual acceptance register — 3 December 2026
+
+Baseline verified: local `feature/narration-vtt` at `d254b2c`, including `8eb4867` and `177b2de`. Unrelated dirty application-data/persistence work is preserved outside WP-03 commits. The author's physical cursor-repositioning confirmation is retained; this package does not reopen that implementation. No push or main merge is authorized.
+
+| Ticket | Developer implementation / author gate |
+| --- | --- |
+| MT-001 Readiness instructions | Existing Save As text preserved; real browser screenshot shows readable text without encoding corruption. |
+| MT-002 Highlight containment | Shared wizard target uses the existing inset outline/shadow, with bounded padding and narrow-console geometry checks. |
+| MT-004 Transport position | One shared transport mounted in Narration Follow/STT tab row, aligned right and vertically centred; chapter header restored. Ordinary Manuscript transport preserved. |
+| MT-006 Pinnable sections | Six stable-ID sections; single unpinned expansion, multiple persisted pins, session expansion across rerenders, transition-only wizard expansion/scrolling. Status, cancellation and recovery remain accessible. |
+| MT-009 Reliable onboarding | Fresh entry and enabled transport launch setup. Legacy flags cannot bypass evidence. Input/channel invalidation, explicit refinement, deliberate reopen and cold restart are covered. |
+| MT-010 Automatic signal acceptance | Existing VAD plus measured PCM thresholds; sustained usable speech passes, then automatic release/persistence/progression. Silence, insufficient gain, clipping and isolated impulses fail fixture acceptance. Cancellation/late startup release without evidence. |
+
+All six are **implemented; physical microphone and guided setup author acceptance pending personal retest**. Controlled browser/PCM results are not physical acceptance. See the [WP-03 integration report](narration-vtt-phase-03-report.md#wp-03-guided-setup-integration--3-december-2026) for source diagnosis, exact verification and limitations. Interactive acceptance must use the runner's `--interactive` mode with disposable settings and `setupComplete:false`; do not reuse the explicitly configured WP-04 editor-only fixture.
+
 ### WP-04 manual acceptance register — 3 December 2026
 
 Source verified before implementation: `feature/narration-vtt` at `1658e644afbe35121f1798950c3ab445836ad071`. Existing unrelated desktop/persistence/harness changes remain outside WP-04 commits. The [WP-04 contract](narration-vtt-phase-03.md#wp-04-execution-and-insertion-anchor-transition-contract-3-december-2026) supersedes the earlier cursor-movement deferral only; manual editing and selected-text replacement remain deferred.

@@ -16128,9 +16128,9 @@ aside#binder-slot {
 
 /* Native dictation shares the manuscript surface; streaming hypotheses never replace its textarea. */
 .scene-editor-shell { position: relative; }
-.scene-editor-context__meta--right:has([data-dictation-transport]) { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: .5rem .8rem; min-width: 0; }
-[data-dictation-transport] { display: flex; flex-direction: column; align-items: flex-end; max-width: 19rem; }
-[data-dictation-transport] small { font-size: .7rem; color: var(--ink-soft); max-height: 2.8em; overflow: hidden; }
+
+[data-dictation-transport] { display: flex; align-items: center; }
+.dictation-tabs [data-dictation-transport] { margin-inline-start: auto; }
 .dictation-microphone { border: 1px solid var(--line); border-radius: 1.1rem; padding: .35rem .65rem; font-size: .8rem; font-weight: 700; background: var(--theme-control); color: var(--ink); }
 .dictation-microphone.is-ready { background: #397820; color: white; }
 .dictation-microphone.is-recording { background: #b82d34; color: white; }
@@ -16155,21 +16155,33 @@ aside#binder-slot {
 .dictation-wizard-status.is-ready { color: #397820; }
 :root[data-theme="dark"] .dictation-wizard-status.is-ready { color: #97d879; }
 .dictation-settings { padding-inline: .4rem; box-sizing: border-box; min-width: 0; }
-.dictation-attention { outline-offset: -2px; box-sizing: border-box; outline: 2px solid var(--signal); border-radius: .6rem; padding: .5rem; animation: dictation-guide 1.8s ease-in-out infinite; }
+.dictation-attention, .app-wizard-target { outline-offset: -2px; box-sizing: border-box; outline: 2px solid var(--signal); border-radius: .6rem; padding: .5rem; animation: dictation-guide 1.8s ease-in-out infinite; }
 @keyframes dictation-guide { 50% { box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--signal) 20%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .dictation-attention { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dictation-attention, .app-wizard-target { animation: none; } }
 .dictation-provisional-projection { box-sizing: border-box; padding: inherit; display: flex; justify-content: center; align-items: flex-start; position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; color: var(--ink); }
 .dictation-projecting > textarea, .dictation-projecting > .editor-inline-format-layer, .dictation-projecting > .editor-diagnostic-layer { opacity: 0; }
 /* The clone replaces the native glyphs; its plain-text base must not inherit the decorative layer transparency. */
 .dictation-provisional-projection > .editor-inline-format-layer__content { color: var(--ink); }
 .dictation-provisional-word { text-decoration: underline dotted; text-underline-offset: .2em; }
 
-/* Reserve the header's right rail for the word count and compact transport; wrap on narrow screens. */
-.scene-editor-context:has([data-dictation-transport]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-@media (max-width: 760px) {
-  .scene-editor-context:has([data-dictation-transport]) { grid-template-columns: minmax(0, 1fr); }
-  .scene-editor-context__meta--right:has([data-dictation-transport]) { justify-self: stretch; }
-}
-
 /* A single render-only caret marks the active speech anchor even while an older segment finalizes. */
 .dictation-insertion-caret { display: inline-block; width: 0; height: 1em; border-left: 1px solid var(--accent-deep); margin-left: -1px; vertical-align: text-bottom; }
+
+/* Stable application accordion targets keep inset wizard highlights inside narrow rails. */
+.app-accordion { min-width: 0; margin-block: .65rem; border: 1px solid var(--line); border-radius: .6rem; padding: .4rem; scroll-margin-block: .5rem; }
+.app-accordion-header { display: flex; align-items: center; gap: .35rem; }
+.app-accordion-header > button:first-child { flex: 1; min-width: 0; text-align: start; }
+.app-accordion-header strong, .app-accordion-header small { display: block; overflow-wrap: anywhere; }
+.app-accordion-header small { font-weight: normal; color: var(--ink-soft); font-size: .75rem; }
+.app-accordion-pin { flex: 0 0 auto; font-size: .7rem !important; }
+.app-accordion-pin[aria-pressed=true] { color: var(--accent-deep); border-color: var(--accent); }
+.app-accordion-content { padding: .4rem; min-width: 0; }
+.app-accordion-content[hidden] { display: none; }
+[data-dictation-test-feedback][data-signal=clipping] { color: #bf3333; font-weight: bold; }
+[data-dictation-test-feedback][data-signal=acceptable], .dictation-test-success { color: var(--accent-deep); font-weight: bold; }
+[data-dictation-test-feedback][data-signal=insufficient] { color: var(--ink-soft); }
+
+/* Keep the authoritative tabs/Stop above the setup shade, including wrapped rows. */
+.dictation-tabs { position: relative; z-index: 21; }
+
+.dictation-tabs .dictation-microphone { padding: 7px 12px; font: inherit; font-weight: 600; }

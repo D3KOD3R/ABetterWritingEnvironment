@@ -235,7 +235,7 @@ function renderSceneEditorContext({
       <strong data-scene-editor-chapter-title="${escapeHtml(scene.chapterId)}">${escapeHtml(chapterTitle)}</strong>
       <div class="scene-editor-context__meta scene-editor-context__meta--right">
         <span class="scene-editor-context__count" data-scene-editor-chapter-word-count="${escapeHtml(scene.chapterId)}">${escapeHtml(`Chapter words: ${formatSceneEditorWordCount(chapterWordCount)}`)}</span>
-        ${((state.activePane === "narration" && state.narrationSubpanel === "stt") || (state.activePane === "manuscript" && state.dictationView?.settings?.setupComplete)) ? renderDictationTransport(state.dictationView) : ""}
+        ${(state.activePane === "manuscript") ? renderDictationTransport(state.dictationView) : ""}
       </div>
     </div>
   `;

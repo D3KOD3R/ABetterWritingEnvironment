@@ -190,6 +190,19 @@ export const dictationHost = {
       }
       if (typeof body.deviceId === "string") speech.deviceId = body.deviceId.slice(0, 512);
       if (Number.isInteger(body.channel) && body.channel >= 0 && body.channel < 32) speech.channel = body.channel;
+      if ("microphoneValidation" in body) {
+        const evidence = body.microphoneValidation;
+        if (evidence !== null && (evidence?.version !== 1 || typeof evidence.deviceId !== "string" || evidence.deviceId.length > 512 || !Number.isInteger(evidence.channel) || evidence.channel < 0 || evidence.channel >= 32)) throw new Error("Invalid microphone validation evidence.");
+        speech.microphoneValidation = evidence === null ? null : { version: 1, deviceId: evidence.deviceId, channel: evidence.channel, groupId: typeof evidence.groupId === "string" ? evidence.groupId.slice(0, 512) : "" };
+      }
+      if ("refinementPreference" in body) {
+        if (body.refinementPreference !== "deferred") throw new Error("Choose the supported refinement preference.");
+        speech.refinementPreference = "deferred";
+      }
+      if ("pinnedSections" in body) {
+        if (!Array.isArray(body.pinnedSections) || body.pinnedSections.some((id: unknown) => !["microphone", "live-model", "refinement", "recording", "runtime", "recovery"].includes(String(id)))) throw new Error("Invalid speech section preferences.");
+        speech.pinnedSections = [...new Set<string>(body.pinnedSections)];
+      }
       if (typeof body.setupComplete === "boolean") speech.setupComplete = body.setupComplete;
       if ([1, 2, 3].includes(body.setupStage)) speech.setupStage = body.setupStage;
       if ("silenceSeconds" in body) {
@@ -198,7 +211,13 @@ export const dictationHost = {
       }
       // Validation awaits may overlap another settings surface. Merge only this request's fields
       // into the latest machine snapshot; the common writer rechecks capture locking at commit.
-      const updated = updateDesktopSettingsSnapshot({ speech: { ...createDesktopSettingsSnapshot().speech, ...speech } });
+      const previous = createDesktopSettingsSnapshot().speech;
+      const next = { ...previous, ...speech };
+      if (next.deviceId !== previous?.deviceId || next.channel !== previous?.channel) {
+        next.microphoneValidation = null; next.setupComplete = false; next.setupStage = 1;
+      }
+      if (next.liveModelId !== previous?.liveModelId) next.setupComplete = false;
+      const updated = updateDesktopSettingsSnapshot({ speech: next });
       cachedProbe = null; return { settings: updated.speech };
     }
     if (action === "start") {

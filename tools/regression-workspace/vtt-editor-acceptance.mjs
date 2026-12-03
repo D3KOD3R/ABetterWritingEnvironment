@@ -46,6 +46,7 @@ window.__WP04__ = { manuscript: dictationManuscript,
   });
   window.__WP04_LIVE__={feed(count){for(let i=0;i<count;i++){const start=sample;sample+=320;time+=20;input.onFrame({pcm:new Int16Array(320),startSample:start,endSample:sample,sourceStartSample:start,sourceEndSample:sample,sourceSampleRate:16000});}},snapshot:()=>live.snapshot(),release:()=>release?.(),ready:()=>!!release,async stop(){console.log('WP04 stopping');await live.stop();console.log('WP04 stopped');dictationManuscript.finish();return {stops,saved};}};
  },
+ // Explicit editor-only fixture: onboarding itself is exercised by the WP-03 CASE.
  configured() { state.dictationView.settings = {...state.dictationView.settings,setupComplete:true}; state.dictationView.setupOpen=false; render(); }
 };`;
 async function instrument(context) {
@@ -56,7 +57,7 @@ try {
  evidence = path.join(prepared.manifest.evidenceRoot,'manual-test-results');
  const settingsPath = await settingsFor(prepared.manifest);
  await mkdir(path.dirname(settingsPath),{recursive:true});
- await writeFile(settingsPath,JSON.stringify({speech:{setupComplete:true,setupStage:3},executionMode:'local-only',projectRoot:prepared.manifest.allocatedProjectLocations.locationA,lastProjectFilePath:'',lastProjectFilePathExplicit:false}));
+ await writeFile(settingsPath,JSON.stringify({speech:{setupComplete:true,setupStage:3,liveModelId:'editor-fixture',microphoneValidation:{version:1,deviceId:'',channel:0},refinementPreference:'deferred'},executionMode:'local-only',projectRoot:prepared.manifest.allocatedProjectLocations.locationA,lastProjectFilePath:'',lastProjectFilePathExplicit:false}));
  run = await startRun(prepared.manifestPath,{mode:'vtt-wp04-editor'});
  browser = await chromium.launch({channel:'chrome',headless:true});
  const context = await browser.newContext({viewport:{width:1450,height:1100}}); await instrument(context);

@@ -8,6 +8,10 @@
 **Predecessor:** [Phase 02 native manuscript dictation](narration-vtt-phase-02.md) and [implementation report](narration-vtt-phase-02-report.md).
 **Decision source:** Grill Me Round 3 Decision 5 and subsequent author amendments on VAD, buffering, storage and microphone inactivity.
 
+## WP-03 execution contract (3 December 2026)
+
+Continue local `d254b2c` and preserve WP-04 anchors/projection/history and unrelated uncommitted application-data work. Scope: MT-001/002/004/006/009/010 only. Shared accordion state belongs in the editor shared UI layer; stable pin IDs and versioned microphone validation plus explicit refinement preference are **app/machine** settings. Expansion and test PCM are session-only. Audio owns the existing local VAD and pure signal acceptance; the controller owns the existing capture lease and release-before-settings ordering. No new project data, retention policy or inference dependency. Historical setup flags alone cannot certify a device/channel. Test fixtures may seed onboarding only when explicitly labeled; the author acceptance instance must start incomplete in disposable settings. Supervisor owns automated verdicts; controlled RUNs own browser provenance. Physical microphone and guided setup acceptance remain pending the author's personal retest. No push/merge.
+
 ## WP-04 execution and insertion-anchor transition contract (3 December 2026)
 
 Scope: MT-007 continuous provisional manuscript visibility and MT-008 single-click relocation in the same scene. Verify `feature/narration-vtt` HEAD, use the existing native editor/history, Phase 03 router and controlled disposable browser RUNs. No manual edits during capture, selected replacement, refinement, new schema, audio deletion or main merge. Physical author acceptance requires the author's retest.

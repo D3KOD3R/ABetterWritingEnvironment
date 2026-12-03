@@ -1,3 +1,6 @@
+import { createLocalVad } from "../../../../../services/audio/browser/webrtc-vad.js";
+import { createMicrophoneValidation } from "../../../../../services/audio/browser/microphone-validation.js";
+import { createPinnableAccordion, scrollWizardTarget } from "../../shared/pinnable-accordion.js";
 import { startListeningSession } from "../../../../../services/audio/browser/listening-session.js";
 import { transcribeAudioFile } from "../../adapters/dictation-file.js";
 import { createDictationInputs } from "../../adapters/dictation-inputs.js";
@@ -6,12 +9,27 @@ import { requestDictation } from "../../adapters/dictation-client.js";
 import { startDictationCapture } from "../../adapters/dictation-capture.js";
 import { renderDictationPanel, renderDictationModels, renderDictationSettings, renderSetup, renderDictationTransport, dictationSetup } from "./dictation-panel.js";
 
-export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript, listeningFactory = startListeningSession }) {
+export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript, listeningFactory = startListeningSession, vadFactory = createLocalVad }) {
   const view = state.dictationView = { status: "Stopped", events: [], models: [], devices: [], deviceId: "", channel: 0, saveRecording: false, active: false, busy: false, sampleCount: 0, pending: null };
   let cancelStart = false, captureFailure = "", starting, listening, testOwner;
   let capture, stopping, originalRoot, poll, playbackUrl, lastPhase = "";
   let importOperation, importAbort;
   let readinessSignature = "";
+  let testVad, testValidation, testAccepting = false, testDevice;
+  const accordion = createPinnableAccordion();
+  let guidedTargetChanged = false;
+  function sections() {
+    const setup = dictationSetup(view);
+    const stt = state.activePane === "narration" && state.narrationSubpanel === "stt";
+    const evidence = view.settings?.microphoneValidation;
+    const selectedDevice = view.devices.find(d => d.deviceId === (view.deviceId || "default"));
+    const replacedInput = evidence?.groupId && selectedDevice?.groupId && evidence.groupId !== selectedDevice.groupId;
+    if (stt && view.settings && (!view.settings.setupComplete || replacedInput)) view.setupOpen = true;
+    const guided = stt && (!view.settings?.setupComplete || view.setupOpen);
+    const target = guided ? (view.dependencyPlan || view.runtimeInstall?.busy ? "runtime" : ["microphone", "live-model", "refinement"][setup.stage - 1]) : null;
+    guidedTargetChanged = accordion.guide(target) || guidedTargetChanged;
+    view.accordion = accordion.snapshot();
+  }
   function trace(event, context = {}) { log?.info("dictation", event, event, context); }
   const projectId = () => state.workspace?.project?.id;
   function readiness() {
@@ -29,31 +47,32 @@ export function createDictationController({ state, persistence, mediaService, re
     panel();
   } });
   function panel() {
-    readiness();
+    readiness(); sections();
     for (const status of document.querySelectorAll("[data-dictation-status]")) status.textContent = view.status;
     const transport = document.querySelector("[data-dictation-transport]");
     if (transport) transport.outerHTML = renderDictationTransport(view);
-    else if (state.activePane === "manuscript" && view.settings?.setupComplete) document.querySelector(".scene-editor-context__meta--right")?.insertAdjacentHTML("beforeend", renderDictationTransport(view));
+    else if (state.activePane === "narration" && state.narrationSubpanel === "stt") document.querySelector(".dictation-tabs")?.insertAdjacentHTML("beforeend", renderDictationTransport(view));
+    else if (state.activePane === "manuscript") document.querySelector(".scene-editor-context__meta--right")?.insertAdjacentHTML("beforeend", renderDictationTransport(view));
     const wizard = document.querySelector("[data-dictation-wizard]");
     if (wizard) { if (!view.settings?.setupComplete || view.setupOpen) wizard.outerHTML = renderSetup(view); else wizard.remove(); }
+    else if (state.activePane === "narration" && state.narrationSubpanel === "stt" && (!view.settings?.setupComplete || view.setupOpen)) document.querySelector(".scene-editor-shell")?.insertAdjacentHTML("beforeend", renderSetup(view));
     const lockedEditor = state.activePane === "narration" && state.narrationSubpanel === "stt" && (!view.settings?.setupComplete || view.setupOpen);
     for (const element of document.querySelectorAll(".scene-editor-masthead, .scene-editor-header, .scene-editor-codeframe, .scene-editor-footer")) element.inert = Boolean(lockedEditor);
     const editor = document.querySelector('textarea[data-edit-field="editor-text"]');
     if (editor && (state.activePane === "manuscript" || state.narrationSubpanel === "stt")) editor.readOnly = Boolean(lockedEditor || manuscript?.isActive());
     function replaceSettings(element, html, outer = false) {
       if (!element) return;
-      const opened = [...element.querySelectorAll("details")].map(d => d.open);
       const scroll = element.closest(".console-dock-scroll"), top = scroll?.scrollTop;
       const players = [...element.querySelectorAll("[data-dictation-playback] audio")].map(audio => ({ id: audio.parentElement.dataset.dictationPlayback, audio }));
       const active = document.activeElement, key = element.contains(active) ? active?.dataset?.dictationInput : null;
       if (outer) { const parent = element.parentElement; element.outerHTML = html; element = parent.querySelector('[data-dictation-settings="user"]'); } else element.innerHTML = html;
-      [...element.querySelectorAll("details")].forEach((d,i) => { if (opened[i] !== undefined) d.open = opened[i]; });
       for (const { id, audio } of players) element.querySelector(`[data-dictation-playback="${CSS.escape(id)}"]`)?.append(audio);
       if (key) element.querySelector(`[data-dictation-input="${key}"]`)?.focus({ preventScroll: true });
       if (scroll) scroll.scrollTop = top;
     }
-    replaceSettings(document.querySelector("[data-dictation-sidebar]"), renderDictationSettings(view) + renderDictationPanel(view, sessions()));
-    replaceSettings(document.querySelector('[data-dictation-settings="user"]'), renderDictationSettings(view, "user"), true);
+    replaceSettings(document.querySelector("[data-dictation-sidebar]"), renderDictationSettings(view, "sidebar", sessions()));
+    replaceSettings(document.querySelector('[data-dictation-settings="user"]'), renderDictationSettings(view, "user", sessions()), true);
+    if (guidedTargetChanged) { scrollWizardTarget(document.querySelector("[data-dictation-sidebar]"), view.accordion.target); guidedTargetChanged = false; }
   }
 
   function sessions() { return (state.workspace?.speech?.sessions || []).filter((x) => x.sceneId === state.selectedSceneId && x.projectId === projectId()).slice().reverse(); }
@@ -66,6 +85,7 @@ export function createDictationController({ state, persistence, mediaService, re
     const before = signature();
     const result = await request("models");
     Object.assign(view, { models: result.models, runtime: result.runtime, model: result.model, locked: result.locked, modelRoot: result.modelRoot, settings: result.settings, runtimeInstall: result.runtimeInstall, storageCopy: result.storageCopy });
+    accordion.syncPins(result.settings.pinnedSections);
     view.deviceId = result.settings.deviceId || ""; view.channel = result.settings.channel || 0;
     const details = document.querySelector("[data-dictation-models]");
     if (details) { const open = details.open; details.innerHTML = `<summary>Manage speech models</summary>${renderDictationModels(view)}`; details.open = open; }
@@ -82,7 +102,6 @@ export function createDictationController({ state, persistence, mediaService, re
   }
   async function devices() { return inputs.refresh(); }
   function level({ level, clipping }) {
-    if (view.testing && level > .005) view.inputTested = true;
     view.inputLevel = level; view.clipping = clipping;
     for (const meter of document.querySelectorAll("[data-dictation-level]")) meter.value = level;
     for (const label of document.querySelectorAll("[data-dictation-clipping]")) label.textContent = clipping ? " Clipping" : "";
@@ -126,8 +145,24 @@ export function createDictationController({ state, persistence, mediaService, re
     originalRoot = state.projectFilePath; view.events = []; view.sampleCount = 0;
     try {
       if (test) {
+        view.testSignal = null;
+        testVad = await vadFactory(); testValidation = createMicrophoneValidation(testVad);
+        testDevice = { version: 1, deviceId: view.deviceId, channel: view.channel };
         testOwner = await request("arm", { kind: "input-test" });
-        capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onDiagnostic: trace, onFrame() {}, onResources(resources) { view.testResources = resources; } });
+        testAccepting = !cancelStart;
+        capture = await beginCapture({ deviceId: view.deviceId, channel: view.channel, onLevel: level, onFailure: fail, onDiagnostic: trace,
+          onFrame({ pcm }) {
+            if (!testAccepting || captureFailure) return;
+            try {
+              view.testSignal = testValidation.feed(pcm);
+              for (const label of document.querySelectorAll("[data-dictation-test-feedback]")) { label.textContent = view.testSignal.message; label.dataset.signal = view.testSignal.state; }
+              if (view.testSignal.passed) {
+                testAccepting = false;
+                // Stop waits for late startup and physical release before writing validation.
+                queueMicrotask(() => { void stop(true).catch(fail); });
+              }
+            } catch (error) { fail(error); }
+          }, onResources(resources) { view.testResources = resources; } });
         view.active = !captureFailure; if (!captureFailure) view.status = "Testing input · microphone on · no recording";
       } else {
         listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot, anchorId: 0 },
@@ -142,7 +177,7 @@ export function createDictationController({ state, persistence, mediaService, re
       if (cancelStart) { if (test) await capture?.stop(); else await listening.stop(); }
       panel();
     } catch (error) {
-      await capture?.stop(); capture = null;
+      testAccepting = false; await capture?.stop(); capture = null; testVad?.dispose(); testVad = null; view.testing = false;
       if (testOwner) { await request("disarm", testOwner).catch(() => {}); testOwner = null; }
       manuscript?.finish(); view.active = false; view.busy = false; throw error;
     }
@@ -151,16 +186,26 @@ export function createDictationController({ state, persistence, mediaService, re
     if (!listening) return;
     await listening.retry(); observe(listening.snapshot());
   }
-  async function stop() {
+  async function stop(acceptedTest = false) {
+    testAccepting = false;
     if (importOperation) { importAbort.abort(); await importOperation; return; }
     if (starting) { cancelStart = true; try { await starting; } catch {} }
     if (stopping) return stopping;
     stopping = (async () => {
       if (view.testing || testOwner) {
-        await capture?.stop(); capture = null; view.active = false;
+        await capture?.stop(); capture = null; view.active = false; testVad?.dispose(); testVad = null;
         if (testOwner) { await request("disarm", testOwner); testOwner = null; }
-        if (view.inputTested && !view.settings?.setupComplete) await request("settings", { setupStage: Math.max(2, view.settings?.setupStage || 1) });
-        view.testing = false; view.locked = false; view.status = captureFailure ? `Recovery required: ${captureFailure} - microphone off` : "Input test stopped · microphone off";
+        view.testing = false; view.locked = false; view.busy = false;
+        if (acceptedTest && view.testSignal?.passed && !captureFailure) {
+          const selected = view.devices.find(d => d.deviceId === (testDevice.deviceId || "default"));
+          // Device grouping detects replacement of the OS default input on later discovery.
+          await request("settings", { microphoneValidation: { ...testDevice, groupId: selected?.groupId || "" }, setupStage: Math.max(2, view.settings?.setupStage || 1) });
+          view.status = "Microphone validated · input test stopped · microphone off";
+          await refresh();
+        } else {
+          view.testSignal = null;
+          view.status = captureFailure ? `Recovery required: ${captureFailure} - microphone off` : "Input test cancelled · microphone off. Retry when ready.";
+        }
       } else if (listening) {
         if (view.recovery) await listening.retry(); else await listening.stop();
         observe(listening.snapshot());
@@ -172,7 +217,17 @@ export function createDictationController({ state, persistence, mediaService, re
   async function handle(action, target) {
     try {
       trace("dictation.action", { action });
-      if (action === "dictation-recordings-folder") {
+      if (action === "dictation-section-toggle") { accordion.toggle(target.dataset.sectionId); view.accordion = accordion.snapshot(); panel(); }
+      else if (action === "dictation-section-pin") {
+        if (view.active || view.busy || view.locked || view.settingBusy) throw new Error("Stop capture before changing saved pin preferences.");
+        const before = accordion.snapshot().pins;
+        view.settingBusy = true;
+        const pinnedSections = accordion.pin(target.dataset.sectionId); panel();
+        try { await request("settings", { pinnedSections }); await refresh(); }
+        catch (error) { accordion.syncPins(before); throw error; }
+        finally { view.settingBusy = false; panel(); }
+      }
+      else if (action === "dictation-recordings-folder") {
         if (state.projectFileStorageMode !== "desktop-package") throw new Error("Open or save a folder project first.");
         await request("recordings-folder", { activeProjectRoot: state.projectFilePath, projectId: projectId() });
       }
@@ -182,18 +237,15 @@ export function createDictationController({ state, persistence, mediaService, re
         await inputs.authorize(view.deviceId); panel();
       }
       else if (action === "dictation-manage-models") {
-        const surface = target?.closest?.("[data-dictation-settings]")?.dataset.dictationSettings || "sidebar";
-        view.manageOpen = true; panel();
-        const models = document.querySelector(`[data-dictation-settings="${surface}"] details`);
-        models?.setAttribute("open", ""); models?.scrollIntoView({ block: "nearest" });
+        accordion.toggle("live-model"); panel();
       }
-      else if (action === "dictation-defer-refinement") { if (!dictationSetup(view).microphone || !dictationSetup(view).model) throw new Error("Complete microphone and Live STT setup first."); view.refinementDeferred = true; await request("settings", { setupStage: 3 }); await refresh(); panel(); }
+      else if (action === "dictation-defer-refinement") { if (!dictationSetup(view).microphone || !dictationSetup(view).model) throw new Error("Complete microphone and Live STT setup first."); await request("settings", { setupStage: 3, refinementPreference: "deferred" }); await refresh(); panel(); }
       else if (action === "dictation-setup") { view.setupOpen = true; state.consoleDockCollapsed = false; state.activePane = "narration"; state.narrationSubpanel = "stt"; state.consoleDockCollapsed = false; render(); await devices(); await refresh(); }
       else if (action === "dictation-finish") {
         if (!dictationSetup(view).ready) throw new Error("Complete microphone, live model and refinement preference in the console first.");
         await request("settings", { setupComplete: true, setupStage: 3 }); view.setupOpen = false; await refresh(); render();
       }
-      else if (action === "dictation-dependencies") { view.dependencyPlan = await request("dependency-plan"); panel(); }
+      else if (action === "dictation-dependencies") { view.dependencyPlan = await request("dependency-plan"); accordion.toggle("runtime"); panel(); }
       else if (action === "dictation-runtime-install") {
         if (!view.dependencyPlan?.supported) throw new Error("Review the supported runtime before installing.");
         await request("runtime-install", { consent: true }); view.dependencyPlan = null; await refresh();
@@ -215,7 +267,7 @@ export function createDictationController({ state, persistence, mediaService, re
       }
       else if (action === "dictation-stt") { await stop(); state.narrationSubpanel = "stt"; state.consoleDockCollapsed = false; render(); await devices(); await refresh(); }
       else if (action === "dictation-follow") { await stop(); state.narrationSubpanel = "follow"; render(); }
-      else if (action === "dictation-record") await start();
+      else if (action === "dictation-record") { if (!view.settings?.setupComplete || view.setupOpen || !dictationSetup(view).microphone) await handle("dictation-setup"); else await start(); }
       else if (action === "dictation-test") await start(true);
       else if (action === "dictation-stop" || action === "dictation-stop-test") await stop();
       else if (action === "dictation-save") await savePending();
@@ -264,13 +316,13 @@ export function createDictationController({ state, persistence, mediaService, re
     view.settingBusy = true;
     try {
       const value = key === "channel" ? Number(target.value) - 1 : key === "silenceSeconds" ? Number(target.value) : target.value;
-      // A changed input invalidates an unfinished wizard's remembered signal test.
-      await request("settings", { [key]: value, ...(!view.settings?.setupComplete && ["deviceId", "channel"].includes(key) ? { setupStage: 1 } : {}) });
-      view.inputTested = false;
+      // The host invalidates device-specific evidence even for previously completed onboarding.
+      await request("settings", { [key]: value, ...(["deviceId", "channel"].includes(key) ? { setupStage: 1 } : {}) });
+      if (["deviceId", "channel"].includes(key)) view.testSignal = null;
       if (key === "deviceId") { view.channels = null; inputs.state.channels = null; }
       await refresh();
     } finally { view.settingBusy = false; panel(); }
   }
   window.addEventListener("beforeunload", (event) => { if (view.active || view.busy || view.pending || listening && !listening.isFinished()) { event.preventDefault(); event.returnValue = "Stop and save Dictation before closing."; } });
-  return { handle, change, stop, stopTest: async () => { if (view.testing) await stop(); }, refresh: async () => { try { await devices(); await refresh(); } catch (error) { fail(error); } }, renderSettings: () => { readiness(); return renderDictationSettings(view, "user"); }, renderSidebar: () => { readiness(); return `<section data-dictation-sidebar>${renderDictationSettings(view)}${renderDictationPanel(view, sessions())}</section>`; }, isActive: () => Boolean(view.active || view.busy || listening && !listening.isFinished()), syncContext() { readiness(); if (view.importing && (!(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); if (view.testing && state.activePane !== "narration" && !state.keyboardShortcutSettingsWindowOpen) void stop().catch(fail); if (listening && !listening.isFinished() && (projectId() !== listening.snapshot().lifecycle?.destination.projectId || state.selectedSceneId !== listening.snapshot().lifecycle?.destination.sceneId || !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); } };
+  return { handle, change, stop, stopTest: async () => { if (view.testing) await stop(); }, refresh: async () => { try { await devices(); await refresh(); } catch (error) { fail(error); } }, renderSettings: () => { readiness(); sections(); return renderDictationSettings(view, "user"); }, renderSidebar: () => { readiness(); sections(); return `<section data-dictation-sidebar>${renderDictationSettings(view, "sidebar", sessions())}</section>`; }, isActive: () => Boolean(view.active || view.busy || listening && !listening.isFinished()), syncContext() { readiness(); if (view.importing && (!(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); if (view.testing && state.activePane !== "narration" && !state.keyboardShortcutSettingsWindowOpen) void stop().catch(fail); if (listening && !listening.isFinished() && (projectId() !== listening.snapshot().lifecycle?.destination.projectId || state.selectedSceneId !== listening.snapshot().lifecycle?.destination.sceneId || !(state.activePane === "manuscript" || state.activePane === "narration" && state.narrationSubpanel === "stt"))) void stop().catch(fail); } };
 }

@@ -53,14 +53,16 @@ try {
  await page.waitForFunction(()=>window.__VTT_READ__().pane==='narration');
  await page.locator('[data-action="dictation-stt"]').click();
  await page.locator('[data-dictation-transport]').waitFor();
- await page.locator('[data-action="dictation-record"]').waitFor();
+ await page.locator('.dictation-tabs [data-action="dictation-setup"]').waitFor();
  assert.equal(await page.locator('textarea[data-edit-field="editor-text"]').isEditable(),false);
  assert.equal(await page.locator('[data-action="dictation-finish"]').count(),0);
  const wizardText=(await page.evaluate(()=>window.__VTT_READ__())).text;
  await page.keyboard.press('Control+z');
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).text,wizardText);
+ // This recording CASE deliberately pins all sections; the dedicated WP03 CASE verifies default collapse.
+ for(const id of ['microphone','live-model','refinement','recording','runtime','recovery']){await page.locator(`[data-dictation-sidebar] [data-action="dictation-section-pin"][data-section-id="${id}"]`).click();await page.waitForFunction(id=>window.__VTT_READ__().view.settings?.pinnedSections?.includes(id)&&!window.__VTT_READ__().view.settingBusy,id);}
  if(runtimeRoot) {
-   await page.locator('[data-dictation-sidebar] [data-action="dictation-dependencies"]').click();
+   await page.locator('[data-dictation-sidebar] [data-action="dictation-dependencies"]').first().click();
    await page.waitForFunction(()=>window.__VTT_READ__().view.dependencyPlan?.artifacts?.length>1);
    assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
    await page.screenshot({path:path.join(evidence,'runtime-consent.png'),fullPage:true,animations:'disabled'});
@@ -77,8 +79,7 @@ try {
  await page.locator('[data-action="dictation-authorize"]').first().click();
  await page.locator('[data-action="dictation-test"]').first().click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.testing && window.__VTT_READ__().view.active);
- await page.waitForFunction(()=>window.__VTT_READ__().view.inputTested);
- await page.locator('[data-action="dictation-stop-test"]').first().click();
+ await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.microphoneValidation && !window.__VTT_READ__().view.testing);
  await page.waitForFunction(()=>!window.__VTT_READ__().view.active);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).speech?.sessions?.length || 0,0);
  await page.locator('[data-action="dictation-refresh"]').first().click();
@@ -90,7 +91,6 @@ try {
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.setupStage===2);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  result.checkpoints.push('Incomplete onboarding resumes stage 2 after reload without capture');
- await page.locator('[data-action="dictation-manage-models"]').first().click();
  await page.locator('[data-action="dictation-select"][data-role="live"]').first().click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.readiness?.modelReady);
  await page.locator('[data-action="dictation-defer-refinement"]').first().click();
@@ -108,6 +108,11 @@ try {
  await page.waitForFunction(id=>window.__VTT_READ__().view.deviceId===id,selectedInput);
  assert.equal(await page.locator('[data-dictation-sidebar] [data-dictation-input="deviceId"]').inputValue(),selectedInput);
  await page.locator('[data-action="close-keyboard-shortcut-settings-window"]').click();
+ // Selecting a different input now requires fresh device-specific evidence.
+ await page.locator('[data-dictation-sidebar] [data-action="dictation-test"]').click();
+ await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.microphoneValidation&&!window.__VTT_READ__().view.testing);
+ await page.locator('[data-action="dictation-finish"]').click();
+
  // Shared silence setting persists through the normal RHS and User Settings paths.
  await page.locator('[data-dictation-sidebar] [data-dictation-input="silenceSeconds"]').fill('7');
  await page.locator('[data-dictation-sidebar] [data-dictation-input="silenceSeconds"]').press('Tab');
@@ -145,7 +150,7 @@ try {
      console.log(`Rollover: ${(capture.lifecycle.lastSample/16000).toFixed(1)} captured s; ${((capture.lifecycle.now-capture.lifecycle.armedAt)/1000).toFixed(1)} wall s; queue ${capture.router.queuedBytes} bytes`);await page.waitForTimeout(15000);
    }
    await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.lifecycle.lastSample>242*16000,null,{timeout:120000});
-   await page.locator('[data-action="dictation-stop"]').click();
+   await page.locator('[data-dictation-transport] [data-action="dictation-stop"]').click();
  } else {
    await page.waitForFunction(()=>window.__VTT_READ__().speech?.sessions.length===2,null,{timeout:80000});
    const stateAfter=await page.evaluate(()=>window.__VTT_READ__());

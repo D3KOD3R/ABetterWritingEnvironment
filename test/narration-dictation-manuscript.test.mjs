@@ -1,3 +1,4 @@
+import { createPinnableAccordion, renderAccordionSection } from "../apps/editor/public/shared/pinnable-accordion.js";
 import assert from "node:assert/strict";
 import { createDictationTextSession } from "../apps/editor/public/features/narration/dictation-manuscript.js";
 import { dictationSetup, renderSetup, renderDictationTransport } from "../apps/editor/public/features/narration/dictation-panel.js";
@@ -43,11 +44,27 @@ export async function runNarrationDictationManuscriptTest() {
   const same=createDictationTextSession({offset:0,read:()=>equal,insert:(at,t)=>{equal=equal.slice(0,at)+t+equal.slice(at);}});
   same.relocate(4);same.relocate(0);same.apply([event("earlier")],meta(0));same.apply([event("later")],meta(2));
   assert.equal(equal,"earlier later Base");
-  const ready={permission:"granted",devices:[{deviceId:"mic"}],inputTested:true,settings:{setupStage:2},readiness:{modelReady:true},runtime:{recordingReady:true}};
-  assert.equal(dictationSetup(ready).ready,false);
-  assert.equal(dictationSetup({...ready,refinementDeferred:true}).ready,true);
-  assert.equal(dictationSetup({...ready,settings:{setupStage:3}}).ready,true,'refinement choice survives reload');
-  assert.equal(dictationSetup({...ready,devices:[],refinementDeferred:true}).ready,false,'a remembered input test cannot hide a disconnected microphone');
-  const wizard=renderSetup({...ready,refinementDeferred:true});assert.match(wizard,/dictation-finish/);assert.doesNotMatch(wizard,/<select|type="file"|dictation-record"/);
-  assert.match(renderDictationTransport({settings:{setupComplete:true},readiness:{ready:true}}),/is-ready/);
+  const settings={microphoneValidation:{version:1,deviceId:"mic",channel:0},refinementPreference:"deferred"};
+  const ready={deviceId:"mic",channel:0,permission:"granted",devices:[{deviceId:"mic"}],settings,readiness:{modelReady:true},runtime:{recordingReady:true}};
+  assert.equal(dictationSetup(ready).ready,true);
+  for (const legacy of [{setupStage:3},{setupComplete:true}]) assert.equal(dictationSetup({...ready,settings:legacy}).microphone,false,'legacy flags are not device evidence');
+  assert.equal(dictationSetup({...ready,settings:{...settings,refinementPreference:""}}).ready,false);
+  assert.equal(dictationSetup({...ready,channel:1}).stage,1);
+  assert.equal(dictationSetup({...ready,deviceId:"other"}).stage,1);
+  assert.equal(dictationSetup({...ready,devices:[]}).ready,false,'remembered validation cannot hide device loss');
+  assert.equal(dictationSetup({...ready,settings:{...settings,microphoneValidation:{...settings.microphoneValidation,groupId:"old-default"}}}).microphone,false);
+  const wizard=renderSetup(ready);assert.match(wizard,/dictation-finish/);assert.doesNotMatch(wizard,/<select|type="file"|dictation-record"/);
+  const transport=renderDictationTransport({});assert.match(transport,/data-action="dictation-setup"/);assert.doesNotMatch(transport,/disabled/);
+  assert.match(renderDictationTransport({testing:true,active:true}),/data-action="dictation-stop-test"/);
+  // Stable IDs preserve session expansion across renders; only explicit target changes guide it.
+  const accordion=createPinnableAccordion();assert.deepEqual(accordion.snapshot().pins,[]);
+  accordion.toggle('microphone');accordion.toggle('recording');assert.equal(accordion.snapshot().opened,'recording');
+  accordion.pin('microphone');accordion.pin('runtime');accordion.guide('live-model');
+  assert.deepEqual(accordion.snapshot().pins,['microphone','runtime']);
+  accordion.toggle('recovery');assert.equal(accordion.guide('live-model'),false);assert.equal(accordion.snapshot().opened,'recovery');
+  accordion.guide('refinement');assert.equal(accordion.snapshot().opened,'refinement');
+  const pins=accordion.snapshot().pins,restored=createPinnableAccordion();restored.syncPins(pins);
+  assert.equal(restored.snapshot().opened,null);assert.deepEqual(restored.snapshot().pins,pins);
+  assert.match(renderAccordionSection({id:'microphone',title:'Microphone',summary:'Ready',content:'test',state:restored.snapshot()}),/aria-expanded="true"/);
+  restored.pin('microphone');assert.doesNotMatch(renderAccordionSection({id:'microphone',title:'Microphone',summary:'Ready',content:'test',state:restored.snapshot()}),/aria-expanded="true"/);
 }

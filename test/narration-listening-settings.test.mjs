@@ -9,6 +9,18 @@ export async function runNarrationListeningSettingsTest() {
     assert.equal(createDesktopSettingsSnapshot().speech.silenceSeconds,5);
     updateDesktopSettingsSnapshot({speech:{...createDesktopSettingsSnapshot().speech,silenceSeconds:7}});
     assert.equal(createDesktopSettingsSnapshot().speech.silenceSeconds,7);assert.equal(createDesktopSettingsSnapshot().speech.liveModelId,'existing-model');
+    // Old flags cannot silently bypass new microphone/refinement evidence.
+    updateDesktopSettingsSnapshot({speech:{setupComplete:true,setupStage:3}});
+    assert.equal(createDesktopSettingsSnapshot().speech.setupComplete,false);
+    const evidence={version:1,deviceId:'mic',channel:0,groupId:'group'};
+    updateDesktopSettingsSnapshot({speech:{liveModelId:'existing-model',deviceId:'mic',channel:0,microphoneValidation:evidence,refinementPreference:'deferred',setupComplete:true,pinnedSections:['microphone','runtime','microphone','invalid']}});
+    assert.equal(createDesktopSettingsSnapshot().speech.setupComplete,true);
+    assert.deepEqual(createDesktopSettingsSnapshot().speech.pinnedSections,['microphone','runtime']);
+    await dictationHost.handle('settings',{channel:1},{});
+    assert.equal(createDesktopSettingsSnapshot().speech.setupComplete,false);
+    assert.equal(createDesktopSettingsSnapshot().speech.microphoneValidation,null);
+    assert.equal(createDesktopSettingsSnapshot().speech.refinementPreference,'deferred','returning users keep independent completed preference');
+    assert.deepEqual(createDesktopSettingsSnapshot().speech.pinnedSections,['microphone','runtime']);
     const before=await readFile(file);
     for(const value of [0,61,1.5,'5',null])assert.throws(()=>updateDesktopSettingsSnapshot({speech:{silenceSeconds:value}}),/1 to 60/);
     assert.deepEqual(await readFile(file),before,'invalid values cannot write machine state');

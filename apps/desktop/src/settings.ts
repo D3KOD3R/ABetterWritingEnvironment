@@ -34,9 +34,19 @@ function normalizeDesktopSettingsSnapshot(candidate: unknown): DesktopSettingsSn
     : "";
   const hasAbsoluteProjectFilePath = Boolean(normalizedProjectFilePath) && /[\\/]/.test(normalizedProjectFilePath);
 
+  // Onboarding evidence is machine-owned, never inferred from a historical step number.
+  const speech = normalized.speech;
+  const candidateValidation = speech?.microphoneValidation;
+  const microphoneValidation = candidateValidation?.version === 1
+    && typeof candidateValidation.deviceId === "string" && candidateValidation.deviceId === (speech?.deviceId || "")
+    && Number.isInteger(candidateValidation.channel) && candidateValidation.channel >= 0 && candidateValidation.channel < 32 && candidateValidation.channel === (speech?.channel || 0)
+    ? { version: 1 as const, deviceId: candidateValidation.deviceId, channel: candidateValidation.channel, groupId: typeof candidateValidation.groupId === "string" ? candidateValidation.groupId : "" } : null;
   return {
     speech: {
-      setupComplete: normalized.speech?.setupComplete === true,
+      microphoneValidation,
+      refinementPreference: speech?.refinementPreference === "deferred" ? "deferred" : "",
+      pinnedSections: [...new Set((Array.isArray(speech?.pinnedSections) ? speech.pinnedSections : []).filter(id => ["microphone", "live-model", "refinement", "recording", "runtime", "recovery"].includes(id)))],
+      setupComplete: speech?.setupComplete === true && Boolean(microphoneValidation && speech.refinementPreference === "deferred" && typeof speech.liveModelId === "string" && speech.liveModelId),
       setupStage: [1, 2, 3].includes(Number(normalized.speech?.setupStage)) ? Number(normalized.speech?.setupStage) : 1,
       liveModelId: typeof normalized.speech?.liveModelId === "string" ? normalized.speech.liveModelId : "",
       refinementModelId: typeof normalized.speech?.refinementModelId === "string" ? normalized.speech.refinementModelId : "",
