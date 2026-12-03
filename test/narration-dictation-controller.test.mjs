@@ -43,7 +43,7 @@ export async function runNarrationDictationControllerTest() {
     assert.equal(state.dictationView.active, false);
     assert.equal(state.dictationView.recovery, true);
     assert.match(state.dictationView.status, /Recovery required: Selected input channel is unavailable/);
-    assert.match(renderDictationTransport({ armed: true, active: true }), /is-listening/);
+    assert.match(renderDictationTransport({ armed: true, active: true }), /is-recording/);
     assert.match(renderDictationTransport({ armed: true, active: true, recording: true }), /is-recording/);
     assert.doesNotMatch(renderDictationTransport({ armed: false, active: false, busy: true }), /is-recording|is-ready/);
     // This test owns a fake PCM source, but uses the production acceptance/release path.
@@ -51,7 +51,7 @@ export async function runNarrationDictationControllerTest() {
     document.querySelector = () => null;
     let pcmInput, disposed=0, stopped=0, released=0, writes=0, deferCapture=false, releaseCapture;
     let settings={deviceId:'mic',channel:0,liveModelId:'model',refinementPreference:'deferred'};
-    const onboarding={activePane:'narration',narrationSubpanel:'stt'};
+    const onboarding={activePane:'narration',narrationSubpanel:'stt',projectFileStorageMode:'desktop-package',selectedSceneId:'scene'};
     const setupController=createDictationController({state:onboarding,render(){},isFollowActive:()=>false,
       inputFactory:()=>({refresh:async()=>{},state:{}}),
       vadFactory:async()=>({classify:()=>({speech:true,rms:.1,peak:.2}),dispose(){disposed++;}}),

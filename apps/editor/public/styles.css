@@ -16185,3 +16185,11 @@ aside#binder-slot {
 .dictation-tabs { position: relative; z-index: 21; }
 
 .dictation-tabs .dictation-microphone { padding: 7px 12px; font: inherit; font-weight: 600; }
+
+/* The same geometry is retained across readiness changes; only color changes. */
+.dictation-microphone { display: inline-flex; align-items: center; gap: .45rem; color: #626a70; }
+.dictation-microphone-icon { width: 1.5em; height: 1.5em; flex: none; }
+.dictation-microphone.is-ready { color: #397820; border-color: #397820; background: #39782018; }
+.dictation-microphone.is-recording { color: #b82d34; border-color: #b82d34; background: #b82d3418; }
+.dictation-setup-complete { display: block; margin: 1.5rem auto; padding: .8rem 1.2rem; border: 0; border-radius: 2rem; background: #397820; color: white; font: inherit; font-weight: 700; }
+.dictation-steps small { font-weight: normal; font-size: .75rem; }

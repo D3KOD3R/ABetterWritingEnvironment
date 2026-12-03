@@ -88,7 +88,7 @@ try {
  await page.locator('[data-action="dictation-defer-refinement"]').first().click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.setupStage===3);
  await page.screenshot({path:path.join(evidence,"native-wizard-ready.png"),fullPage:true,animations:'disabled'});
- await page.locator('[data-action="dictation-finish"]').click();
+ await page.locator('[data-action="dictation-finish"]').first().click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.setupComplete);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  result.checkpoints.push('Explicit permission refresh, no-output input test, three-stage setup and Finish Setup without recording');
@@ -103,7 +103,7 @@ try {
  // Selecting a different input now requires fresh device-specific evidence.
  await page.locator('[data-dictation-sidebar] [data-action="dictation-test"]').click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.microphoneValidation&&!window.__VTT_READ__().view.testing);
- await page.locator('[data-action="dictation-finish"]').click();
+ await page.locator('[data-action="dictation-finish"]').first().click();
 
  const editor=page.locator('textarea[data-edit-field="editor-text"]');
  const initialText='John opened the door. The corridor was empty.';

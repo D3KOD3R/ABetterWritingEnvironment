@@ -28,18 +28,20 @@ export function dictationSetup(view = {}) {
     && (!validation.groupId || validation.groupId === device?.groupId));
   const model = view.readiness?.modelReady && view.runtime?.recordingReady;
   const refinement = view.settings?.refinementPreference === "deferred";
-  const stage = !microphone ? 1 : !model ? 2 : 3;
-  return { stage, microphone, model, refinement, ready: Boolean(microphone && model && refinement && !view.active && !view.busy && !view.locked && !view.pending && !view.finalizationPending && !view.settingBusy) };
+  // Project eligibility is always current-project state, never a machine onboarding flag.
+  const project = view.readiness?.projectReady === true;
+  const stage = !project ? 1 : !microphone ? 2 : !model ? 3 : 4;
+  return { stage, project, microphone, model, refinement, ready: Boolean(project && view.readiness?.ready && microphone && model && refinement && !view.active && !view.busy && !view.locked && !view.pending && !view.finalizationPending && !view.settingBusy) };
 }
 export function renderDictationTransport(view = {}) {
   const owns = view.armed || view.active;
   const retry = view.recovery && !view.busy;
-  const ready = view.settings?.setupComplete && dictationSetup(view).microphone && view.readiness?.ready && !view.setupOpen && !owns && !view.recovery;
-  const action = view.testing ? "dictation-stop-test" : retry ? "dictation-save" : owns || view.busy || view.finalizationPending ? "dictation-stop" : !view.settings?.setupComplete || view.setupOpen || !dictationSetup(view).microphone ? "dictation-setup" : "dictation-record";
-  const label = retry ? "Recovery required · Retry" : view.testing ? "Testing input · Stop" : view.importing ? "Transcribing audio…" : view.recording && view.active ? "Recording · Stop" : view.armed && view.active ? `Listening · Stop${view.finalizing ? " · Saving" : ""}` : view.busy || owns ? "Starting / finalizing…" : ready ? "Ready to record" : "Setup / readiness required";
-  const color = view.recording && view.active ? "is-recording" : view.armed && view.active ? "is-listening" : ready ? "is-ready" : "";
+  const ready = dictationSetup(view).ready && !owns && !view.recovery;
+  const action = view.testing ? "dictation-stop-test" : retry ? "dictation-save" : owns || view.busy || view.finalizationPending ? "dictation-stop" : !ready || view.setupOpen ? "dictation-setup" : "dictation-record";
+  const label = retry ? "Recovery required · Retry" : view.testing ? "Testing input · Stop" : view.importing ? "Transcribing audio…" : view.recording && view.active ? "Recording · Stop" : view.armed && view.active ? `Listening · Stop${view.finalizing ? " · Saving" : ""}` : view.busy || owns ? "Starting / finalizing…" : ready ? "Microphone ready" : "Setup / readiness required";
+  const color = view.active && !view.testing ? "is-recording" : view.testing && view.active ? "is-testing" : ready ? "is-ready" : "";
   const message = view.status || (view.readiness?.reasons || []).map(r => r.text).join(" ") || "Complete speech setup in Narration + Voice.";
-  return `<div data-dictation-transport><button class="dictation-microphone ${color}" data-action="${action}" title="${e(message)}"><span aria-hidden="true">🎙</span> ${label}</button></div>`;
+  return `<div data-dictation-transport><button class="dictation-microphone ${color}" data-action="${action}" title="${e(message)}"><svg class="dictation-microphone-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg> ${label}</button></div>`;
 }
 export function renderReadiness(view) {
   if (view.active || view.busy) return `<div data-dictation-readiness role="status"><strong>${view.testing ? "Testing microphone" : view.recording ? "Recording speech" : view.active ? "Listening · microphone on" : "Preparing / finalizing"}</strong><p>Stop capture before editing the manuscript or changing speech configuration.</p></div>`;
@@ -83,6 +85,7 @@ export function renderDictationSettings(view = {}, surface = "sidebar", sessions
     ${view.testing ? '<button data-action="dictation-stop-test">Cancel input test</button>' : view.active || view.busy ? '<button data-action="dictation-stop">Stop microphone</button>' : ""}
     ${view.recovery || view.pending || view.finalizationPending ? '<button data-action="dictation-save">Retry recovery</button>' : ""}
     ${view.testSignal?.passed ? '<p role="status" class="dictation-test-success">✓ Microphone validated for the selected input and channel.</p>' : ""}
+    ${!setup.project ? `<div data-dictation-project data-accordion-section="project" class="app-wizard-target"><strong>Project · Save required</strong><p>Save this project as a folder package before recording so protected audio belongs to the project.</p><button data-action="save-project-file-as">Save As…</button></div>` : ""}
     ${section("microphone", "Microphone", setup.microphone ? "Validated · " + (view.devices?.find(d => d.deviceId === view.deviceId)?.label || "System default") : "Input test required", renderMicrophone(view))}
     ${section("live-model", "Live Speech-to-Text Model", view.model?.ready ? "Ready · " + (view.models?.find(m => m.id === view.settings?.liveModelId)?.displayName || "Selected model") : "Select and verify a model", renderDictationModels(view, true) + '<button data-action="dictation-dependencies">Set up speech runtime</button>')}
     ${section("refinement", "Refinement", setup.refinement ? "Deferred · optional" : "Choose a preference", `<p>Refinement is optional; execution is deferred in this version.</p><button data-action="dictation-defer-refinement" ${locked || !setup.microphone || !setup.model ? "disabled" : ""}>${setup.refinement ? "Refinement deferred" : "Defer refinement (recommended)"}</button>${renderDictationModels(view, "refinement")}`)}
@@ -94,11 +97,11 @@ export function renderDictationSettings(view = {}, surface = "sidebar", sessions
 export function renderSetup(view) {
   const setup = dictationSetup(view);
   const downloading = view.models?.some(m => ["downloading", "verifying"].includes(m.progress?.state));
-  const status = view.testing ? "Speak naturally; the test stops automatically when sustained speech passes" : !setup.microphone ? "Awaiting microphone setup and input test" : !setup.model ? (view.runtimeInstall?.busy ? "Installing speech runtime" : downloading ? "Downloading / verifying speech model" : view.settingBusy ? "Loading and verifying speech model" : "Awaiting a ready Live STT model") : !setup.refinement ? "Choose a refinement preference in the console" : "Ready to record";
+  const status = !setup.project ? "Save this project as a folder package using Save As in the console." : view.testing ? "Speak naturally; the test stops automatically when sustained speech passes" : !setup.microphone ? "Awaiting microphone setup and input test" : !setup.model ? (view.runtimeInstall?.busy ? "Installing speech runtime" : downloading ? "Downloading / verifying speech model" : view.settingBusy ? "Loading and verifying speech model" : "Awaiting a ready Live STT model") : !setup.refinement ? "Choose a refinement preference in the console" : "Ready to record";
   return `<div data-dictation-wizard class="dictation-wizard-shade"><section class="dictation-wizard" role="region" aria-label="STT setup"><h2>Set up Speech-to-Text Dictation</h2><p>Follow the highlighted control in the Narration Console.</p>
     ${setup.ready ? '<button class="dictation-wizard-close" data-action="dictation-finish" aria-label="Finish setup">×</button>' : ""}
-    <ol class="dictation-steps">${["Microphone", "Model", "Refinement"].map((name,i) => `<li class="${[setup.microphone,setup.model,setup.refinement][i] ? "is-complete" : setup.stage === i+1 ? "is-current" : ""}"><span>${[setup.microphone,setup.model,setup.refinement][i] ? "✓" : i+1}</span>${name}</li>`).join("")}</ol>
-    <p class="dictation-wizard-status ${setup.ready ? "is-ready" : ""}" role="status">● ${e(status)}</p><small>Closing setup leaves the microphone off. Click in the manuscript, then Record.</small>
+    <ol class="dictation-steps">${["Project", "Microphone", "STT Model", "Refinement"].map((name,i) => `<li class="${[setup.project,setup.microphone,setup.model,setup.refinement][i] ? "is-complete" : setup.stage === i+1 ? "is-current" : ""}"><span>${[setup.project,setup.microphone,setup.model,setup.refinement][i] ? "✓" : i+1}</span>${name}${[setup.project,setup.microphone,setup.model,setup.refinement][i] ? `<small>${["Saved","Validated","Ready","Deferred"][i]}</small>` : ""}</li>`).join("")}</ol>
+    ${setup.ready ? `<button class="dictation-setup-complete" data-action="dictation-finish">Microphone ready to record — Close setup wizard</button>` : `<p class="dictation-wizard-status" role="status">${e(status)}</p>`}<small>Closing setup leaves the microphone off. Position your cursor in the manuscript, then select the microphone to begin recording.</small>
   </section></div>`;
 }
 export function renderDictationSidebar(view = {}) {

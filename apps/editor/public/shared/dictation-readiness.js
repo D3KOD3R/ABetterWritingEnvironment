@@ -11,5 +11,5 @@ export function dictationReadiness(view, context = {}) {
   if (!context.saved) reasons.push({ text: "Before recording, save your project as a folder package. Open the File menu and select Save As.", label: "Save a folder project" });
   if (!context.scene) reasons.push({ text: "Select a scene in the manuscript binder.", label: "Select a scene" });
   if (context.follow || view.settingBusy || view.active || view.busy || view.locked || view.pending || view.finalizationPending) reasons.push({ text: "Stop and finalize the active microphone workflow or retry its save.", label: "Stop / retry save" });
-  return { modelReady, ready: reasons.length === 0, reasons };
+  return { projectReady: Boolean(context.saved), modelReady, ready: reasons.length === 0, reasons };
 }

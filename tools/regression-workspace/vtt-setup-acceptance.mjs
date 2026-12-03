@@ -53,6 +53,17 @@ try{
   await new Promise(resolve=>browser.on('disconnected',resolve));
  }else{
   await capture('01-first-use');
+  assert.equal((await read()).view.readiness.projectReady,false);
+  assert.equal(await page.locator('.dictation-steps li').count(),4);
+  // Exercise the existing project command; cancellation cannot manufacture saved eligibility.
+  await page.locator('[data-dictation-project] [data-action="save-project-file-as"]').click();
+  await page.getByRole('button',{name:'Cancel',exact:true}).last().click();
+  assert.equal((await read()).view.readiness.projectReady,false);
+  await page.locator('[data-dictation-project] [data-action="save-project-file-as"]').click();
+  await page.locator('[data-project-package-field="folderName"]').fill('WP03 Four Stage');
+  await page.getByRole('button',{name:'Save As',exact:true}).click();
+  await page.waitForFunction(()=>window.__WP03__.read().view.readiness.projectReady);
+
   await checkpoint('Fresh STT entry opens stage 1 without precompleted flags');
   const geometry=await page.evaluate(()=>{const t=document.querySelector('.dictation-tabs'),m=t.querySelector('[data-dictation-transport]'),r=t.getBoundingClientRect(),b=m.getBoundingClientRect();return {count:document.querySelectorAll('[data-dictation-transport]').length,row:r.toJSON(),microphone:b.toJSON(),headerTransport:Boolean(document.querySelector('.scene-editor-context [data-dictation-transport]'))};});
   assert.equal(geometry.count,1);assert.equal(geometry.headerTransport,false);assert.ok(Math.abs((geometry.row.top+geometry.row.bottom)/2-(geometry.microphone.top+geometry.microphone.bottom)/2)<2);result.geometry=geometry;
@@ -81,10 +92,13 @@ try{
   await page.waitForFunction(()=>window.__WP03__.read().view.accordion?.target==='refinement');
   await page.waitForFunction(()=>{const el=document.querySelector('[data-dictation-sidebar] [data-accordion-section="refinement"]'),scroll=el.closest('.console-dock-scroll'),box=el.getBoundingClientRect(),viewport=scroll.getBoundingClientRect();return box.top>=viewport.top-1&&box.top<viewport.bottom;});await capture('03-refinement');
   await page.locator('[data-dictation-sidebar] [data-action="dictation-defer-refinement"]').click();
-  await page.locator('[data-action="dictation-finish"]').click();
+  await page.waitForFunction(()=>document.querySelector('.dictation-tabs .dictation-microphone')?.classList.contains('is-ready'));
+  assert.equal((await read()).view.active,false);
+  await capture('04-four-stage-complete');
+  await page.locator('.dictation-setup-complete').click();
   await page.waitForFunction(()=>window.__WP03__.read().view.settings?.setupComplete&&!window.__WP03__.read().view.setupOpen);
   await capture('04-configured');await checkpoint('Verified live model plus explicit refinement preference complete setup without arming capture');
-  await page.locator('[data-dictation-sidebar] [data-action="dictation-setup"]').click();await page.locator('[data-dictation-wizard]').waitFor();await page.locator('[data-action="dictation-finish"]').click();
+  await page.locator('[data-dictation-sidebar] [data-action="dictation-setup"]').click();await page.locator('[data-dictation-wizard]').waitFor();await page.locator('[data-action="dictation-finish"]').first().click();
   await checkpoint('Returning user can deliberately reopen and finish setup');
   // Channel changes invalidate only microphone evidence, retaining model/refinement preference.
   await page.locator('[data-dictation-sidebar] [data-dictation-input="channel"]').fill('2');await page.locator('[data-dictation-sidebar] [data-dictation-input="channel"]').press('Tab');
@@ -95,12 +109,12 @@ try{
   await page.locator('[data-dictation-sidebar] [data-action="dictation-test"]').click();await page.locator('[data-dictation-sidebar] [data-action="dictation-stop-test"]').first().click();
   await page.waitForFunction(()=>!window.__WP03__.read().view.testing);assert.equal((await read()).view.settings.microphoneValidation,null);
   await page.locator('[data-dictation-sidebar] [data-action="dictation-test"]').click();await page.waitForFunction(()=>window.__WP03__.read().view.settings.microphoneValidation&&!window.__WP03__.read().view.testing);
-  await page.locator('[data-action="dictation-finish"]').click();await checkpoint('Changed channel invalidates validation; cancellation and retry release resources and preserve independent completed stages');
+  await page.locator('[data-action="dictation-finish"]').first().click();await checkpoint('Changed channel invalidates validation; cancellation and retry release resources and preserve independent completed stages');
   // Measure highlight containment in an intentionally narrow rail, without changing saved user layout.
   await page.locator('[data-dictation-sidebar] [data-action="dictation-setup"]').click();
   result.narrow=await page.evaluate(()=>{const root=document.querySelector('[data-dictation-sidebar]');root.style.width='240px';const target=root.querySelector('.app-wizard-target'),r=root.getBoundingClientRect(),b=target.getBoundingClientRect();return {root:r.toJSON(),target:b.toJSON(),outlineOffset:getComputedStyle(target).outlineOffset};});
   assert.ok(result.narrow.target.left>=result.narrow.root.left);assert.ok(result.narrow.target.right<=result.narrow.root.right);assert.equal(result.narrow.outlineOffset,'-2px');await capture('05-narrow-highlight');
-  await page.locator('[data-action="dictation-finish"]').click();
+  await page.locator('[data-action="dictation-finish"]').first().click();
   const persisted=await readFile(settingsFile);
   await browser.close();browser=null;await run.stop();run=null;
   // Cold host/browser restart uses copied disposable machine settings, never personal state.

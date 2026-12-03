@@ -186,3 +186,7 @@ No full Narration Follow migration, speaker identification, voice commands, new 
 ## 12. Deliverable
 
 A cohesive standalone Phase 03 implementation with reusable ABE-owned speech detection and capture lifecycle, supported by regression evidence and a separate implementation report. This plan publication alone changes no application code. The author can commission execution separately; preserve Phase 02 history and all earlier decision records.
+
+## MT-009 four-stage amendment — 4 December 2026
+
+Author physical testing confirms the three-stage flow worked, but correctly blocked recording for an unsaved project after displaying completion. Supersede the independent-project prerequisite presentation: Project is now first, followed by Microphone, STT Model and Refinement. Reuse current recording eligibility and the existing Save As action; never persist project readiness in machine settings. All four stages plus operational readiness gate completion and the green inactive transport, including while the overlay remains open. Both completion controls share the existing persistence/dismissal action and never start capture. Preserve compact RHS guidance, native history/anchors, protected audio and existing signal validation. No schema migration or refinement execution is authorized.
