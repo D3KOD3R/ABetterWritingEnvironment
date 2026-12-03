@@ -23,6 +23,8 @@ Baseline verified: local `feature/narration-vtt` at `d254b2c`, including `8eb486
 | MT-009 Reliable onboarding | Fresh entry and enabled transport launch setup. Legacy flags cannot bypass evidence. Input/channel invalidation, explicit refinement, deliberate reopen and cold restart are covered. |
 | MT-010 Automatic signal acceptance | Existing VAD plus measured PCM thresholds; sustained usable speech passes, then automatic release/persistence/progression. Silence, insufficient gain, clipping and isolated impulses fail fixture acceptance. Cancellation/late startup release without evidence. |
 
+Final clean-source developer verification at `e0d4e63`: FULL **155/155**, guided browser **10/10**, and linked cold restart passed. Exact RUNs and screenshots are recorded in the WP-03 report. Author acceptance uses a fresh disposable interactive RUN; physical acceptance is separate from these developer checks.
+
 All six are **implemented; physical microphone and guided setup author acceptance pending personal retest**. Controlled browser/PCM results are not physical acceptance. See the [WP-03 integration report](narration-vtt-phase-03-report.md#wp-03-guided-setup-integration--3-december-2026) for source diagnosis, exact verification and limitations. Interactive acceptance must use the runner's `--interactive` mode with disposable settings and `setupComplete:false`; do not reuse the explicitly configured WP-04 editor-only fixture.
 
 ### WP-04 manual acceptance register — 3 December 2026
