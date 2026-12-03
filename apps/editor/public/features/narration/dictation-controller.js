@@ -17,7 +17,7 @@ export function createDictationController({ state, persistence, mediaService, re
   let readinessSignature = "";
   let testVad, testValidation, testAccepting = false, testDevice;
   const accordion = createPinnableAccordion();
-  let guidedTargetChanged = false;
+  let guidedTargetChanged = false, guideScrollQueued = false;
   function sections() {
     const setup = dictationSetup(view);
     const stt = state.activePane === "narration" && state.narrationSubpanel === "stt";
@@ -72,7 +72,13 @@ export function createDictationController({ state, persistence, mediaService, re
     }
     replaceSettings(document.querySelector("[data-dictation-sidebar]"), renderDictationSettings(view, "sidebar", sessions()));
     replaceSettings(document.querySelector('[data-dictation-settings="user"]'), renderDictationSettings(view, "user", sessions()), true);
-    if (guidedTargetChanged) { scrollWizardTarget(document.querySelector("[data-dictation-sidebar]"), view.accordion.target); guidedTargetChanged = false; }
+    if (guidedTargetChanged && !guideScrollQueued) {
+      guideScrollQueued = true;
+      // A model/settings completion renders once while locked and again after unlocking.
+      // Scroll after both layouts settle, otherwise removing the lock notice hides the header.
+      const scroll = () => { guideScrollQueued = false; guidedTargetChanged = false; scrollWizardTarget(document.querySelector("[data-dictation-sidebar]"), view.accordion.target); };
+      if (globalThis.requestAnimationFrame) requestAnimationFrame(scroll); else scroll();
+    }
   }
 
   function sessions() { return (state.workspace?.speech?.sessions || []).filter((x) => x.sceneId === state.selectedSceneId && x.projectId === projectId()).slice().reverse(); }
@@ -177,7 +183,7 @@ export function createDictationController({ state, persistence, mediaService, re
       if (cancelStart) { if (test) await capture?.stop(); else await listening.stop(); }
       panel();
     } catch (error) {
-      testAccepting = false; await capture?.stop(); capture = null; testVad?.dispose(); testVad = null; view.testing = false;
+      testAccepting = false; await capture?.stop(); capture = null; testVad?.dispose(); testVad = null; testValidation = null; view.testing = false;
       if (testOwner) { await request("disarm", testOwner).catch(() => {}); testOwner = null; }
       manuscript?.finish(); view.active = false; view.busy = false; throw error;
     }
@@ -193,7 +199,7 @@ export function createDictationController({ state, persistence, mediaService, re
     if (stopping) return stopping;
     stopping = (async () => {
       if (view.testing || testOwner) {
-        await capture?.stop(); capture = null; view.active = false; testVad?.dispose(); testVad = null;
+        await capture?.stop(); capture = null; view.active = false; testVad?.dispose(); testVad = null; testValidation = null;
         if (testOwner) { await request("disarm", testOwner); testOwner = null; }
         view.testing = false; view.locked = false; view.busy = false;
         if (acceptedTest && view.testSignal?.passed && !captureFailure) {

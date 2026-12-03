@@ -79,7 +79,7 @@ try{
   await checkpoint('Incomplete onboarding and pins survive reload');
   await page.locator('[data-dictation-sidebar] [data-action="dictation-select"][data-role="live"]').first().click();
   await page.waitForFunction(()=>window.__WP03__.read().view.accordion?.target==='refinement');
-  const targetVisible=await page.evaluate(()=>{const el=document.querySelector('[data-dictation-sidebar] [data-accordion-section="refinement"]'),scroll=el.closest('.console-dock-scroll'),box=el.getBoundingClientRect(),viewport=scroll.getBoundingClientRect();return box.top>=viewport.top-1&&box.top<viewport.bottom;});assert.equal(targetVisible,true,'wizard transition scrolls its section header into view');await capture('03-refinement');
+  await page.waitForFunction(()=>{const el=document.querySelector('[data-dictation-sidebar] [data-accordion-section="refinement"]'),scroll=el.closest('.console-dock-scroll'),box=el.getBoundingClientRect(),viewport=scroll.getBoundingClientRect();return box.top>=viewport.top-1&&box.top<viewport.bottom;});await capture('03-refinement');
   await page.locator('[data-dictation-sidebar] [data-action="dictation-defer-refinement"]').click();
   await page.locator('[data-action="dictation-finish"]').click();
   await page.waitForFunction(()=>window.__WP03__.read().view.settings?.setupComplete&&!window.__WP03__.read().view.setupOpen);
