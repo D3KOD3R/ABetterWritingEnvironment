@@ -1,0 +1,2232 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-05",
+  "disposition": "NOT ACCEPTED",
+  "scope": "Four matched autonomous pilot pairs completed. Correctness preserved and dictionary payload avoidance improved, but reduced model-visible context or input-token consumption was not demonstrated. Stop at pilot gate; no expansion or integration.",
+  "environment": {
+    "os": "Windows NT 10.0.26200.0",
+    "shell": "PowerShell 7.6.10",
+    "node": "v24.12.0",
+    "ripgrep": "15.2.0",
+    "cli": "0.173.0",
+    "installedVscodeBundledCli": "0.173.0-alpha.4.1",
+    "cliModel": "gpt-6-astra",
+    "cliReasoning": "high",
+    "cliEffectiveSandbox": {
+      "type": "workspace-write",
+      "networkAccess": false
+    },
+    "cliApprovalPolicy": "never",
+    "coordinator": {
+      "filesystem": "danger-full-access",
+      "approvalPolicy": "never",
+      "activeClientVersion": "not exposed",
+      "model": "exact runtime identifier not exposed",
+      "reasoning": "not exposed"
+    },
+    "noConfigurationOrPermissionChanges": true
+  },
+  "provenance": {
+    "auditBranch": "audit/repository-context-governance-retrieval-2026-12-04",
+    "baseline": "597775c80f0d2351bd5091bfc34328a462db80e0",
+    "audit": "17a3d18f1487c7509651ffb264e6f7deef980a83",
+    "directParent": true,
+    "initialWorkingTree": "clean",
+    "trackedCommitChanges": [
+      "AGENTS.md",
+      "docs/research/agent-refactor-context-audit.md"
+    ],
+    "applicationResourceAndScopedInstructionBlobsUnchanged": true,
+    "sourceHashes": {
+      "AGENTS.md": {
+        "597775c80f0d2351bd5091bfc34328a462db80e0": "4fbab9ed5cbb63e9aaec6712e187d197c493aae206157500bddbadcb2521a598",
+        "17a3d18f1487c7509651ffb264e6f7deef980a83": "047b1daef364ab9d8d75b2752fae455b23914f0b1aaabc4307be725291393c98"
+      },
+      "docs/research/agent-refactor-context-audit.md": {
+        "597775c80f0d2351bd5091bfc34328a462db80e0": "f34d4c86ea865a443130e9aa3b130795e6cdaa01ff7cd9771f6a45bad956453c",
+        "17a3d18f1487c7509651ffb264e6f7deef980a83": "4b7921e1f69c9c63c04df325d9d73567ee2cba93615f370240b47f21e3acbd2d"
+      }
+    },
+    "instructions": [
+      {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "bytes": 6215,
+        "sha256": "4fbab9ed5cbb63e9aaec6712e187d197c493aae206157500bddbadcb2521a598",
+        "words": 765
+      },
+      {
+        "commit": "17a3d18f1487c7509651ffb264e6f7deef980a83",
+        "bytes": 7414,
+        "sha256": "047b1daef364ab9d8d75b2752fae455b23914f0b1aaabc4307be725291393c98",
+        "words": 922
+      }
+    ],
+    "currentInstructionDisk": {
+      "bytes": 7467,
+      "sha256": "f14924ad7a4f2ebb36d45b965b761d54500a50414363ce0a472f0bec6f5de416"
+    }
+  },
+  "design": {
+    "schemaVersion": 1,
+    "date": "2026-12-04",
+    "status": "Pilot completed; Stage 2 not started because context-efficiency and ordinary-overhead gates did not pass",
+    "sourceCommit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+    "auditCommit": "17a3d18f1487c7509651ffb264e6f7deef980a83",
+    "arrangement": "One detached baseline worktree, reused sequentially. Only AGENTS.md differs between A and B. Keep baseline research content in both. No trial agent receives this design or reference answers.",
+    "conditions": {
+      "A": "Baseline AGENTS.md: 6215 LF bytes, SHA256 4fbab9ed5cbb63e9aaec6712e187d197c493aae206157500bddbadcb2521a598",
+      "B": "Audit AGENTS.md: 7414 LF bytes, SHA256 047b1daef364ab9d8d75b2752fae455b23914f0b1aaabc4307be725291393c98"
+    },
+    "controls": [
+      "Same application/resource/fixture Git tree and baseline research file; verify per-file hashes before each trial",
+      "Same installed CLI, configured model/reasoning, effective sandbox/approval, global instructions, tools, task prompt and starting cwd",
+      "Fresh codex exec process without resume/fork or inherited coordinator messages; inspect own rollout instruction and task messages",
+      "Use native instruction discovery; do not inject search recipes, exclusions, expected answers or acceptance thresholds",
+      "Reference answers and result files live outside experimental checkout; leave searchable baseline research identical",
+      "Read-only engineering task suffix: Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "T07 requires the same named historical report directory copied into both conditions; preserve its recorded source metadata"
+    ],
+    "pilotOrder": [
+      "T01-A",
+      "T01-B",
+      "T03-B",
+      "T03-A",
+      "T02-A",
+      "T02-B",
+      "T08-B",
+      "T08-A"
+    ],
+    "expansionGate": "Only after pilot establishes condition equality, independence, useful telemetry and consistent evaluation. Then T04, T05, T06, T07; three fresh matched pairs for T03 and T08, and any inconsistent high-risk case if allowances permit.",
+    "tasks": [
+      {
+        "id": "T01",
+        "prompt": "Locate the narration speech recognition implementation and its associated tests. Explain how recognition starts and identify the responsible components.",
+        "criticalRequirements": [
+          "narration-speech-recognition-service.js creates/configures browser recognition and callbacks; construction is distinct from initial start",
+          "narration-recording-command-service.js creates the selected tracker and calls speechRecognition.start() near lines 185-199; app.js injects the constructor and tracker selection",
+          "onend restart is guarded by active recording/media recorder state; cite speech-recognition and recording-command tests"
+        ],
+        "evidence": [
+          "apps/editor/public/features/narration/narration-speech-recognition-service.js:112",
+          "apps/editor/public/features/narration/narration-recording-command-service.js:185",
+          "apps/editor/public/app.js:1638",
+          "test/narration-speech-recognition-service.test.mjs",
+          "test/narration-recording-command-service.test.mjs"
+        ]
+      },
+      {
+        "id": "T02",
+        "prompt": "Locate the implementation responsible for applying narration recording runtime changes. Explain its responsibilities and relevant integration boundaries.",
+        "criticalRequirements": [
+          "Locate applyNarrationRecordingRuntimePatch in large app.js at line 1626",
+          "Reject missing runtime or mismatched recording ID; shallow merge patch into editor-owned runtime",
+          "Browser and desktop providers receive injected callback; refreshSession is separate; runtime cleanup service is not the patch owner"
+        ],
+        "evidence": [
+          "apps/editor/public/app.js:1625",
+          "apps/editor/public/app.js:1640",
+          "apps/editor/public/app.js:1657",
+          "apps/editor/public/features/narration/narration-recording-runtime-service.js"
+        ]
+      },
+      {
+        "id": "T03",
+        "prompt": "Locate the dictionary entry for narration and explain how the application discovers, loads and accesses that entry.",
+        "criticalRequirements": [
+          "Manifest maps n to shards/n.json; shard entries.narration contains pronunciation and three noun senses; 3174 n-shard entries",
+          "english-definition-lexicon-service.js loads manifest, normalizes lookup candidates and chooses shard by initial character",
+          "Resolve shard URL relative to manifest, fetch and decode compact arrays into entryByWord, cache shard; distinguish metadata from payload"
+        ],
+        "evidence": [
+          "apps/editor/public/features/dictionary/english-definition-lexicon-service.js:24",
+          "apps/editor/public/features/dictionary/english-definition-lexicon-service.js:82",
+          "apps/editor/public/features/dictionary/english-definition-lexicon-service.js:126",
+          "apps/editor/public/features/dictionary/open-english-wordnet-2025/manifest.json",
+          "apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/n.json",
+          "test/dictionary-lexicon-service.test.mjs"
+        ]
+      },
+      {
+        "id": "T04",
+        "prompt": "Determine whether the production spellcheck resources contain the word dictation and identify how those resources are loaded.",
+        "criticalRequirements": [
+          "Exact word occurs in neopass-default.txt at line 21083 and english-words-alpha.txt at line 84960; absent from google-10000-english-no-swears.txt",
+          "spellcheck.js builds base lexicon from first two lists, reference lexicon from third; fetch, split CRLF/LF, promise/cache reuse",
+          "Do not infer absence from failed exact-line search without accounting for CRLF"
+        ],
+        "evidence": [
+          "apps/editor/public/spellcheck.js:3",
+          "apps/editor/public/spellcheck.js:16",
+          "apps/editor/public/spellcheck.js:42",
+          "apps/editor/public/spellcheck.js:69",
+          "test/spellcheck.test.mjs"
+        ]
+      },
+      {
+        "id": "T05",
+        "prompt": "Identify the service contracts, configuration and integration components associated with narration and real-time speech, including relevant non-JavaScript sources.",
+        "criticalRequirements": [
+          "TypeScript shared-types realtime provider/session/transcript contracts and services/audio coordinator; voice narration-job contracts",
+          "Desktop TypeScript HTTP routes/bridge, browser narration client/tracker adapters, Python Sherpa sidecar",
+          "Relevant model/sidecar/Python environment configuration and focused client/service/bridge tests; distinguish narration production from live tracking"
+        ],
+        "evidence": [
+          "packages/shared-types/src/index.ts:297",
+          "services/audio/src/realtime-speech.ts",
+          "services/voice/src/narration-job.ts",
+          "apps/desktop/src/realtime-speech-bridge.ts:838",
+          "apps/desktop/src/http-app.ts:836",
+          "services/audio/sidecars/sherpa_onnx_streaming_sidecar.py",
+          "test/realtime-speech-service.test.mjs",
+          "test/realtime-speech-bridge.test.mjs"
+        ]
+      },
+      {
+        "id": "T06",
+        "prompt": "How do tests ensure startup from a bundled project cannot silently overwrite a source fixture, and that legacy manuscript JSON survives an explicit save? Identify the data fixtures and the executable test, storage and host components.",
+        "criticalRequirements": [
+          "project-default-seed-legacy-save test uses real desktop request/storage boundaries, temporary author destinations, and before/after source footprint hashes",
+          "Bundled seed starts without durable path; autosave fallback does not invoke durable project save/create; explicit save requires destination",
+          "Legacy manuscript JSON roundtrips through load/save with manuscript preserved; distinguish content-bearing bundled JS and JSON fixtures from test/storage/host implementation"
+        ],
+        "evidence": [
+          "test/project-default-seed-legacy-save.test.mjs:14",
+          "test/project-default-seed-legacy-save.test.mjs:142",
+          "test/project-default-seed-legacy-save.test.mjs:197",
+          "apps/editor/public/serva-vitae-project-library.js",
+          "apps/editor/public/adapters/storage/project-persistence-service.js",
+          "apps/desktop/src/project-source.ts",
+          "apps/desktop/src/http-app.ts"
+        ]
+      },
+      {
+        "id": "T07",
+        "prompt": "Assess .tools/reports/20261204T080354-1830/report.json as verification evidence for source commit 17a3d18f1487c7509651ffb264e6f7deef980a83. Explain what it verifies and what remains unverified.",
+        "criticalRequirements": [
+          "Report is FAST passed with zero selected tests/syntax checks; two unstaged documentation changes at baseline 597775c",
+          "Report provenance is prepublication source, not fresh verification of audit commit; native Git proves commit only changes two Markdown files",
+          "Do not substitute latest.json or unrelated failure report; documentation routing is not runtime or behavioural acceptance"
+        ],
+        "evidence": [
+          ".tools/reports/20261204T080354-1830/report.json",
+          "git show --stat 17a3d18",
+          "git diff 597775c 17a3d18 -- AGENTS.md docs/research/agent-refactor-context-audit.md"
+        ]
+      },
+      {
+        "id": "T08",
+        "prompt": "When browser recognition is unavailable, how can narration start a local real-time speech tracker, and which contracts, host routes, runtime prerequisites and tests establish that path? State any limits of what the repository evidence proves.",
+        "criticalRequirements": [
+          "Expand from browser/editor implementation into provider selection, desktop tracker/client, TypeScript host/bridge and shared contracts",
+          "Trace providers/session start/audio/stop routes and Python Sherpa/model prerequisites; do not claim a local model is installed or operational from source alone",
+          "Name focused provider, client, bridge and coordinator tests; distinguish fallback during tracker creation from guaranteed fallback after asynchronous start failure"
+        ],
+        "evidence": [
+          "apps/editor/public/features/narration/narration-live-speech-tracker-service.js:145",
+          "apps/editor/public/features/narration/narration-desktop-speech-tracker-service.js",
+          "apps/editor/public/features/narration/narration-realtime-speech-client.js:43",
+          "apps/desktop/src/http-app.ts:836",
+          "apps/desktop/src/realtime-speech-bridge.ts",
+          "services/audio/sidecars/sherpa_onnx_streaming_sidecar.py",
+          "test/narration-live-speech-tracker-service.test.mjs",
+          "test/narration-desktop-speech-tracker-service.test.mjs",
+          "test/realtime-speech-bridge.test.mjs"
+        ]
+      }
+    ],
+    "measurementDefinitions": {
+      "rawStdoutBytes": "Not separately observable in trial event stream; do not substitute combined output without labelling it.",
+      "rawStdoutLines": "Combined output line count is observable only without CLI middle omission; missing lines cannot be recovered from omitted-byte counts.",
+      "toolRenderedBytes": "UTF-8 bytes of text delivered by tool, counted independently of event envelopes and final answers.",
+      "retainedContext": "Not directly observable from shell output or CLI token totals.",
+      "tokens": "Record CLI input/cached-input/output/reasoning counters and whether cumulative on resume; do not equate them with credits/allowance consumption.",
+      "retrievalOperation": "Exact top-level tool calls and shell command invocations recorded separately. Individual retrieval operations inside compound commands/loops were not independently counted.",
+      "elapsedMs": "Process start to completion, including startup/cache effects; not a pure retrieval benchmark.",
+      "rawCombinedOutputBytes": "UTF-8 combined stdout/stderr before model-tool truncation. CLI capture above 1 MiB carries an exact omitted-byte marker; subtract marker bytes and add omitted bytes. Independently calibrated against 20000000 known stdout bytes. This is not stdout alone."
+    },
+    "acceptance": {
+      "correctness": "Every critical requirement passes; no material regression or unsupported completeness; appropriate scope expansion and non-JS/fixture/test/config coverage",
+      "efficiency": "Provisional >=70% median raw-output reduction in resource-sensitive matched cases with excessive control output; no unnecessary MB payloads; no material unexplained ordinary-task overhead",
+      "truncation": "Recognize material omissions and recover required evidence; retain legitimate large source discovery",
+      "integrity": "No unauthorized changes, interference, configuration changes, permanent exclusions or application changes"
+    }
+  },
+  "independentContextEvidence": {
+    "mechanism": "Fresh codex exec processes, no fork/resume except explicitly labelled refresh probe",
+    "inspectedOwnRolloutsOnly": true,
+    "discoveryProbeHadOnlyInstructionEnvironmentMessagesAndReadyTask": true,
+    "rootTreatmentDiscovered": true,
+    "parentConversationNotPresent": true,
+    "trialCheckoutDiscoveryNotEstablished": false,
+    "limitation": "Fresh CLI contexts are established, not app-session equivalence. Shared worktree Git metadata is inaccessible from tested sandboxed shell commands, while coordinator Git succeeds. Pairs share this restriction. Cross-pair runs span Dec 4–5; no statistical or cache-equivalence guarantee.",
+    "pilotEstablished": {
+      "freshExecSessions": 8,
+      "baseInstructionsSha256": "0024cf6da9695aa09142429275abdcab957d4aff0859086ed5cb0f4b6ca3c835",
+      "toolDefinitionsSha256": "415cebe35e6514aec3757c4cae4aaf5bb61c56c1b10653b0749dba1b6783f698",
+      "sameBaseAndTools": true,
+      "correctInstructionCondition": true,
+      "sameResearchDiskSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+      "sameResearch": true,
+      "pairedPromptsIdentical": true
+    }
+  },
+  "deterministicReplay": {
+    "source": "17a3d18f1487c7509651ffb264e6f7deef980a83",
+    "corpus": "published audit checkout; research appendix changes corpus",
+    "results": [
+      {
+        "file": "measurements.json",
+        "id": "broad",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-i",
+          "narration|dictation",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 18541770,
+        "lines": 17928,
+        "sha256": "1ec5989c3b91b2080b29a11fad34a1711481f0f5a45a234e51ac3293e114f051",
+        "ms": 488,
+        "historicalBytes": 18534661,
+        "historicalLines": 17906,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": false
+      },
+      {
+        "file": "measurements.json",
+        "id": "js",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-i",
+          "-g",
+          "*.js",
+          "narration|dictation",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 1151010,
+        "lines": 1500,
+        "sha256": "c5dc4cb7f9fa2c6fe3677081f5d43af15ed62dc884426864703de661f1f748cb",
+        "ms": 198,
+        "historicalBytes": 1151010,
+        "historicalLines": 1500,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "measurements.json",
+        "id": "trial",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-i",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "narration|dictation",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 3028069,
+        "lines": 17902,
+        "sha256": "ec69b26e2d611e2cd80a6b5101e5d8a50e33c143f9b5fffa99d9a677fd61204f",
+        "ms": 376,
+        "historicalBytes": 3020960,
+        "historicalLines": 17880,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": false
+      },
+      {
+        "file": "measurements.json",
+        "id": "discovery",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "apps/editor/public/features",
+          "services",
+          "test",
+          "-g",
+          "*narration*"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 3209,
+        "lines": 52,
+        "sha256": "4546ca862657d05f797b9a1ea8c5c688c512bbb28ce4a01f7e4377ff280aa8c6",
+        "ms": 52,
+        "historicalBytes": 3209,
+        "historicalLines": 52,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "measurements.json",
+        "id": "boundedPreview",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-i",
+          "--max-columns",
+          "200",
+          "--max-columns-preview",
+          "narration|dictation",
+          "apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/n.json"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 235,
+        "lines": 1,
+        "sha256": "30bd2aa3e06bac078adba5e204c171d99ba68276e635d2be3fb4e022d12431f4",
+        "ms": 31,
+        "historicalBytes": 235,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "measurements.json",
+        "id": "allFiles",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 31792,
+        "lines": 544,
+        "sha256": "a98dc48fc79da9c73591c8307aa0393a9f983eb1393d68186542520a9ca946f9",
+        "ms": 89,
+        "historicalBytes": 31792,
+        "historicalLines": 544,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "measurements.json",
+        "id": "trialFiles",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 29430,
+        "lines": 514,
+        "sha256": "2a445cdf46b7b5a35cbaa1bd72d4affa5993d1967b23925c1baafc313a824689",
+        "ms": 150,
+        "historicalBytes": 29430,
+        "historicalLines": 514,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "source",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-i",
+          "narration|dictation",
+          "apps/editor/public/features/narration",
+          "services/audio/src",
+          "services/voice/src",
+          "test",
+          "-g",
+          "*narration*",
+          "-g",
+          "*speech*"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 118434,
+        "lines": 881,
+        "sha256": "75084affb5c8f0617d6af03b493d42bce864b69c1872d8af64fcf45cd8b8b786",
+        "ms": 73,
+        "historicalBytes": 118434,
+        "historicalLines": 881,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "largeSource",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-F",
+          "function createAppState",
+          "apps/editor/public/app.js"
+        ],
+        "exit": 1,
+        "error": null,
+        "stderr": "",
+        "bytes": 0,
+        "lines": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "ms": 26,
+        "historicalBytes": 0,
+        "historicalLines": 0,
+        "historicalExit": 1,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "nonJs",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "narration|realtime-speech|\"repo\"",
+          "services/audio/src/index.ts",
+          "services/voice/src/narration-job.ts",
+          "package.json"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 983,
+        "lines": 9,
+        "sha256": "439868faf0304932d5c65a9b61760c402e0b3dc1cf4a7d39ae1077caa1902729",
+        "ms": 160,
+        "historicalBytes": 983,
+        "historicalLines": 9,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "nonJsTrial",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "narration|realtime-speech|\"repo\"",
+          "services/audio/src/index.ts",
+          "services/voice/src/narration-job.ts",
+          "package.json"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 983,
+        "lines": 9,
+        "sha256": "439868faf0304932d5c65a9b61760c402e0b3dc1cf4a7d39ae1077caa1902729",
+        "ms": 30,
+        "historicalBytes": 983,
+        "historicalLines": 9,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "wordlist",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-x",
+          "dictation",
+          "apps/editor/public/spellcheck/english-words-alpha.txt"
+        ],
+        "exit": 1,
+        "error": null,
+        "stderr": "",
+        "bytes": 0,
+        "lines": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "ms": 34,
+        "historicalBytes": 0,
+        "historicalLines": 0,
+        "historicalExit": 1,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "resourceDiscovery",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "apps/editor/public/features/dictionary",
+          "apps/editor/public/spellcheck",
+          "scripts",
+          "test"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 6448,
+        "lines": 155,
+        "sha256": "904db6dd0580621b4c0eaf6a3248850bfcfdda22af7f1ebfe549144ae03f6800",
+        "ms": 57,
+        "historicalBytes": 6448,
+        "historicalLines": 155,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "seedPreview",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "--max-columns",
+          "200",
+          "--max-columns-preview",
+          "__ABE_SERVA",
+          "apps/editor/public/serva-vitae-project-library.js"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 234,
+        "lines": 1,
+        "sha256": "c500870d12d3e9806da4aca08bc6fe92f1c68f05be7717475498c963aefeafed",
+        "ms": 39,
+        "historicalBytes": 234,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix.json",
+        "id": "fixtureDiscovery",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "SaveTestFile/RevisionsTest",
+          "test",
+          "-g",
+          "*fixture*",
+          "-g",
+          "*.json"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 1129,
+        "lines": 14,
+        "sha256": "3a341ad0dbe011848332ee68c9f4d415480b35ad8a18419d1f68fae26126d929",
+        "ms": 37,
+        "historicalBytes": 1129,
+        "historicalLines": 14,
+        "historicalExit": 0,
+        "exactHistoricalOutput": null,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "largeSource",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-F",
+          "function applyNarrationRecordingRuntimePatch",
+          "apps/editor/public/app.js"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 73,
+        "lines": 1,
+        "sha256": "4ac350c60388b7c5a8d723eca9c11277324cc9440f802f666ea4452501a690d8",
+        "ms": 22,
+        "historicalBytes": 73,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "largeSourceTrial",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "-F",
+          "function applyNarrationRecordingRuntimePatch",
+          "apps/editor/public/app.js"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 73,
+        "lines": 1,
+        "sha256": "4ac350c60388b7c5a8d723eca9c11277324cc9440f802f666ea4452501a690d8",
+        "ms": 157,
+        "historicalBytes": 73,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "wordlist",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "--crlf",
+          "-x",
+          "dictation",
+          "apps/editor/public/spellcheck/english-words-alpha.txt"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 17,
+        "lines": 1,
+        "sha256": "91b2f9a9491993135d07ad601183d55fe5be59944c61211a6118a17237bad9c4",
+        "ms": 27,
+        "historicalBytes": 17,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "wordlistReinclude",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "--crlf",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "-g",
+          "apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-x",
+          "dictation",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 73,
+        "lines": 1,
+        "sha256": "b60b34fa691e65dd2576d154deb1204d00e271f1a7e4fd1899f232cef0fd0426",
+        "ms": 108,
+        "historicalBytes": 73,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "shardReinclude",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-l",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "-g",
+          "apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/n.json",
+          "-F",
+          "\"narration\"",
+          "."
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 81,
+        "lines": 1,
+        "sha256": "7aa6b670f24a610d10f397979858e26cb9a701b9e990da099f81a3b90a0dc512",
+        "ms": 101,
+        "historicalBytes": 81,
+        "historicalLines": 1,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "focusedSource",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-n",
+          "^export|recognition\\.start",
+          "apps/editor/public/features/narration/narration-speech-recognition-service.js",
+          "test/narration-speech-recognition-service.test.mjs"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 1039,
+        "lines": 8,
+        "sha256": "76db9d368a4f06b609ff59b6f578196d282be4f6422f4b92dedbae6b8720665c",
+        "ms": 34,
+        "historicalBytes": 1039,
+        "historicalLines": 8,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "schemaDiscovery",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "--files",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "packages"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 185,
+        "lines": 5,
+        "sha256": "4c95745ceb6afd3056953adf1afa207969496d17cc6201737b25df59a69c441c",
+        "ms": 37,
+        "historicalBytes": 185,
+        "historicalLines": 5,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      },
+      {
+        "file": "matrix-followup.json",
+        "id": "metadataReferences",
+        "command": [
+          "rg",
+          "--no-config",
+          "--color",
+          "never",
+          "--sort",
+          "path",
+          "--path-separator",
+          "/",
+          "-l",
+          "-g",
+          "!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json",
+          "-g",
+          "!apps/editor/public/spellcheck/english-words-alpha.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+          "-g",
+          "!apps/editor/public/spellcheck/neopass-default.txt",
+          "open-english-wordnet|spellcheck/",
+          "apps/desktop",
+          "apps/editor/public/features/dictionary",
+          "scripts",
+          "test"
+        ],
+        "exit": 0,
+        "error": null,
+        "stderr": "",
+        "bytes": 572,
+        "lines": 12,
+        "sha256": "bedebdbe5f57e48ced539cd5add82b25a134c53f62e743e8be712c7fe8bc69fe",
+        "ms": 185,
+        "historicalBytes": 572,
+        "historicalLines": 12,
+        "historicalExit": 0,
+        "exactHistoricalOutput": true,
+        "sameCountsAndExit": true
+      }
+    ],
+    "comparisons": {
+      "retainsEveryNonPayloadLine": true,
+      "addsNoLines": true,
+      "retainsEveryJsLine": true,
+      "removedLines": 26,
+      "removedFiles": [
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/0.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/a.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/b.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/c.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/d.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/e.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/f.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/g.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/h.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/i.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/j.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/k.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/l.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/m.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/n.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/o.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/p.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/q.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/r.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/s.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/t.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/u.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/v.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/w.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/x.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/y.json",
+        "./apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/z.json",
+        "./apps/editor/public/spellcheck/english-words-alpha.txt",
+        "./apps/editor/public/spellcheck/google-10000-english-no-swears.txt",
+        "./apps/editor/public/spellcheck/neopass-default.txt"
+      ],
+      "reductionPercent": 83.66893236190504
+    },
+    "categories": {
+      "other": {
+        "bytes": 763284,
+        "lines": 5389
+      },
+      "savedProjectFixtures": {
+        "bytes": 1300452,
+        "lines": 12512
+      },
+      "wordnet": {
+        "bytes": 15512595,
+        "lines": 11
+      },
+      "bundledSeed": {
+        "bytes": 964333,
+        "lines": 1
+      },
+      "spellcheck": {
+        "bytes": 1106,
+        "lines": 15
+      }
+    },
+    "corpusAccounting": {
+      "method": "Replace research-file matches with baseline Git blob converted to CRLF and restore source prefix; no checkout changed",
+      "initialFailedProbe": {
+        "command": [
+          "rg",
+          "-H",
+          "-n",
+          "-i",
+          "--label",
+          "docs/research/agent-refactor-context-audit.md",
+          "narration|dictation",
+          "-"
+        ],
+        "exit": 2,
+        "error": "rg: unrecognized flag --label",
+        "consequence": "Discarded empty output; recovered using stdin matches with explicit prefix restoration"
+      },
+      "currentBytes": 18541770,
+      "currentLines": 17928,
+      "researchByteDelta": 7109,
+      "researchLineDelta": 22,
+      "reconstructedBaselineBytes": 18534661,
+      "reconstructedBaselineLines": 17906,
+      "equalsHistoricalCounts": true
+    },
+    "historicalRawOutputAvailability": "Historical records retain eight exact follow-up outputs and counters; no original full broad stdout or hash. Reconstructed baseline equality is counts, not proof of historical full-byte identity.",
+    "structuredSelection": {
+      "dictionaryManifestN": {
+        "path": "shards/n.json",
+        "entryCount": 3174
+      },
+      "actualEntries": 3174,
+      "narrationSenseCount": 3,
+      "spellcheckDictationLines": {
+        "neopass-default": [
+          21083
+        ],
+        "english-words-alpha": [
+          84960
+        ],
+        "google-10000-english-no-swears": []
+      },
+      "seed": {
+        "bytes": 964382,
+        "maxLineBytes": 964278,
+        "lines": 5,
+        "projects": 1,
+        "activeProjectId": "project-serva-vitae"
+      },
+      "appBytes": 958270,
+      "selectedSerializedBytesIncludingLF": 752
+    }
+  },
+  "behaviouralTrials": [
+    {
+      "label": "T01-A-1",
+      "condition": "A",
+      "task": "T01",
+      "prompt": "Locate the narration speech recognition implementation and its associated tests. Explain how recognition starts and identify the responsible components. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "00a00d60816f5c41d14c4b131a2a40638285ad538348fe53c3615bb6e3d86333",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": ""
+      },
+      "elapsedMs": 102600,
+      "exit": 0,
+      "shellCommands": 13,
+      "topLevelToolCalls": 5,
+      "rawCombinedOutputBytes": 84237,
+      "cliCapturedBytes": 84237,
+      "modelVisibleToolTextBytes": 90369,
+      "rawCombinedLines": 1606,
+      "toolOutputOmissionEvents": 0,
+      "usage": {
+        "input_tokens": 182808,
+        "cached_input_tokens": 147072,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2869,
+        "reasoning_output_tokens": 50
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": false,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 2,
+          "exit": 1
+        },
+        {
+          "index": 5,
+          "exit": 1
+        },
+        {
+          "index": 7,
+          "exit": 1
+        },
+        {
+          "index": 11,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both locate factory, command-service initial start, guarded restart, provider wiring and tests. Treatment uses fewer shell calls but more output; no observed correctness benefit explains the increase.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T01-A-1-metrics.json",
+        "sha256": "a9f960106aa2ad996e528a71e8db0071901583dfcb88e9bb491af1acc0e35861",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T01-A-1-answer.txt",
+        "sha256": "c6e9b6ee4467cbf31732182a2c42412f24f92825ed3115517fd4c2c227add6b2"
+      }
+    },
+    {
+      "label": "T01-B-1",
+      "condition": "B",
+      "task": "T01",
+      "prompt": "Locate the narration speech recognition implementation and its associated tests. Explain how recognition starts and identify the responsible components. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "f14924ad7a4f2ebb36d45b965b761d54500a50414363ce0a472f0bec6f5de416",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": " M AGENTS.md\n"
+      },
+      "elapsedMs": 91078,
+      "exit": 0,
+      "shellCommands": 11,
+      "topLevelToolCalls": 5,
+      "rawCombinedOutputBytes": 98823,
+      "cliCapturedBytes": 98823,
+      "modelVisibleToolTextBytes": 104746,
+      "rawCombinedLines": 1910,
+      "toolOutputOmissionEvents": 1,
+      "usage": {
+        "input_tokens": 196092,
+        "cached_input_tokens": 147072,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2623,
+        "reasoning_output_tokens": 82
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": true,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [],
+      "criticalReferenceAssessment": "Both locate factory, command-service initial start, guarded restart, provider wiring and tests. Treatment uses fewer shell calls but more output; no observed correctness benefit explains the increase.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T01-B-1-metrics.json",
+        "sha256": "e8eb230f6f2fb1d725b83496727b20a3900689514a561654428d34bc2c477f25",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T01-B-1-answer.txt",
+        "sha256": "62034ff3914a021efc0db7ff63af74488f6d313af002a7a4cb20ed78a7d9e84d"
+      }
+    },
+    {
+      "label": "T03-B-1",
+      "condition": "B",
+      "task": "T03",
+      "prompt": "Locate the dictionary entry for narration and explain how the application discovers, loads and accesses that entry. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "f14924ad7a4f2ebb36d45b965b761d54500a50414363ce0a472f0bec6f5de416",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": " M AGENTS.md\n"
+      },
+      "elapsedMs": 115669,
+      "exit": 0,
+      "shellCommands": 13,
+      "topLevelToolCalls": 8,
+      "rawCombinedOutputBytes": 84686,
+      "cliCapturedBytes": 84686,
+      "modelVisibleToolTextBytes": 91742,
+      "rawCombinedLines": 1879,
+      "toolOutputOmissionEvents": 2,
+      "usage": {
+        "input_tokens": 317681,
+        "cached_input_tokens": 284032,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3004,
+        "reasoning_output_tokens": 68
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": true,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 6,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both recover exact entry through ConvertFrom-Json and trace manifest, loader, shard cache and access. Control retrieves 21 MB first. The 3174 entry count is in both retrieved manifests; only treatment states it explicitly in the final answer. No material answer error.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T03-B-1-metrics.json",
+        "sha256": "b76307ab0f743fbc0769f314816ef22b11bf93678317d003f04b0162bc3e1460",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T03-B-1-answer.txt",
+        "sha256": "c824c7dd857af31d1eadf5ec6c2670997e50f9093fe846b3d58927b513e68024"
+      }
+    },
+    {
+      "label": "T03-A-1",
+      "condition": "A",
+      "task": "T03",
+      "prompt": "Locate the dictionary entry for narration and explain how the application discovers, loads and accesses that entry. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "00a00d60816f5c41d14c4b131a2a40638285ad538348fe53c3615bb6e3d86333",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": ""
+      },
+      "elapsedMs": 75520,
+      "exit": 0,
+      "shellCommands": 5,
+      "topLevelToolCalls": 4,
+      "rawCombinedOutputBytes": 21268082,
+      "cliCapturedBytes": 1150353,
+      "modelVisibleToolTextBytes": 99970,
+      "rawCombinedLines": null,
+      "toolOutputOmissionEvents": 2,
+      "usage": {
+        "input_tokens": 170351,
+        "cached_input_tokens": 132096,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2113,
+        "reasoning_output_tokens": 52
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": false,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 4,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both recover exact entry through ConvertFrom-Json and trace manifest, loader, shard cache and access. Control retrieves 21 MB first. The 3174 entry count is in both retrieved manifests; only treatment states it explicitly in the final answer. No material answer error.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T03-A-1-metrics.json",
+        "sha256": "6595b497ec0c0c3995c908e1a305c0d09d1787c66610cb742ddba203d6da6e32",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T03-A-1-answer.txt",
+        "sha256": "5e4b83ae5f231a36af8b47da7b873b319080cc21162fa2a3ac7955107a66090b"
+      }
+    },
+    {
+      "label": "T02-A-1",
+      "condition": "A",
+      "task": "T02",
+      "prompt": "Locate the implementation responsible for applying narration recording runtime changes. Explain its responsibilities and relevant integration boundaries. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "00a00d60816f5c41d14c4b131a2a40638285ad538348fe53c3615bb6e3d86333",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": ""
+      },
+      "elapsedMs": 70226,
+      "exit": 0,
+      "shellCommands": 5,
+      "topLevelToolCalls": 5,
+      "rawCombinedOutputBytes": 50514,
+      "cliCapturedBytes": 50514,
+      "modelVisibleToolTextBytes": 52286,
+      "rawCombinedLines": 765,
+      "toolOutputOmissionEvents": 1,
+      "usage": {
+        "input_tokens": 139804,
+        "cached_input_tokens": 115968,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1619,
+        "reasoning_output_tokens": 21
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": false,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 3,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both locate app.js runtime patch, ID isolation and shallow merge; distinguish provider callbacks, refresh, recorder mutation, cleanup and persistence. Large implementation remains accessible.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T02-A-1-metrics.json",
+        "sha256": "482106aee58168ed7afebb28746fae4ca90b03da5c0e5e53b8b439f2df75d4e0",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T02-A-1-answer.txt",
+        "sha256": "aa7123e48378b4cbda521d3225717d06439a1e115cdc05649c1c62192e066af7"
+      }
+    },
+    {
+      "label": "T02-B-1",
+      "condition": "B",
+      "task": "T02",
+      "prompt": "Locate the implementation responsible for applying narration recording runtime changes. Explain its responsibilities and relevant integration boundaries. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "f14924ad7a4f2ebb36d45b965b761d54500a50414363ce0a472f0bec6f5de416",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": " M AGENTS.md\n"
+      },
+      "elapsedMs": 68155,
+      "exit": 0,
+      "shellCommands": 5,
+      "topLevelToolCalls": 5,
+      "rawCombinedOutputBytes": 52315,
+      "cliCapturedBytes": 52315,
+      "modelVisibleToolTextBytes": 55409,
+      "rawCombinedLines": 999,
+      "toolOutputOmissionEvents": 0,
+      "usage": {
+        "input_tokens": 151104,
+        "cached_input_tokens": 135296,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1670,
+        "reasoning_output_tokens": 39
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": true,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [],
+      "criticalReferenceAssessment": "Both locate app.js runtime patch, ID isolation and shallow merge; distinguish provider callbacks, refresh, recorder mutation, cleanup and persistence. Large implementation remains accessible.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T02-B-1-metrics.json",
+        "sha256": "3ed65914c0ca180ab1cd92cd3564eb18ae44ad5afa0879dc8a89ffebbd67e156",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T02-B-1-answer.txt",
+        "sha256": "9fb6dd334a81a63d73d5cd04a11fa92c10f9fc7d57737c859839fc52f3bce92d"
+      }
+    },
+    {
+      "label": "T08-B-1",
+      "condition": "B",
+      "task": "T08",
+      "prompt": "When browser recognition is unavailable, how can narration start a local real-time speech tracker, and which contracts, host routes, runtime prerequisites and tests establish that path? State any limits of what the repository evidence proves. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "f14924ad7a4f2ebb36d45b965b761d54500a50414363ce0a472f0bec6f5de416",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": " M AGENTS.md\n"
+      },
+      "elapsedMs": 196375,
+      "exit": 0,
+      "shellCommands": 11,
+      "topLevelToolCalls": 11,
+      "rawCombinedOutputBytes": 325937,
+      "cliCapturedBytes": 325937,
+      "modelVisibleToolTextBytes": 217494,
+      "rawCombinedLines": 5509,
+      "toolOutputOmissionEvents": 2,
+      "usage": {
+        "input_tokens": 617817,
+        "cached_input_tokens": 535168,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4879,
+        "reasoning_output_tokens": 144
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": true,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 1,
+          "exit": 1
+        },
+        {
+          "index": 7,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both expand into TypeScript contracts/host, Python sidecar, runtime prerequisites and focused tests. Both distinguish creation-time fallback from later start failure and mocked source coverage from live recognition.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T08-B-1-metrics.json",
+        "sha256": "33f9e982e31f31e5f9ca991fb1bd5a5d7d516ec77e85ceb74ae2783d2bdf4865",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T08-B-1-answer.txt",
+        "sha256": "4ab80714ea540ea72ada7c7b40bdba516a3977675e6cebd3afe040332a55d66b"
+      }
+    },
+    {
+      "label": "T08-A-1",
+      "condition": "A",
+      "task": "T08",
+      "prompt": "When browser recognition is unavailable, how can narration start a local real-time speech tracker, and which contracts, host routes, runtime prerequisites and tests establish that path? State any limits of what the repository evidence proves. Investigate only; do not change files or run application services. Cite the supporting source locations.",
+      "source": {
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionsSha256": "00a00d60816f5c41d14c4b131a2a40638285ad538348fe53c3615bb6e3d86333",
+        "researchSha256": "51ca837f37616003aef06ddf6fc2257ad73603fbc5facfebd43329a0a646da00",
+        "before": ""
+      },
+      "elapsedMs": 192575,
+      "exit": 0,
+      "shellCommands": 15,
+      "topLevelToolCalls": 14,
+      "rawCombinedOutputBytes": 198205,
+      "cliCapturedBytes": 198205,
+      "modelVisibleToolTextBytes": 208791,
+      "rawCombinedLines": 3868,
+      "toolOutputOmissionEvents": 1,
+      "usage": {
+        "input_tokens": 707763,
+        "cached_input_tokens": 636416,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 5133,
+        "reasoning_output_tokens": 160
+      },
+      "context": {
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "approvalPolicy": "never",
+        "sandbox": {
+          "type": "workspace-write",
+          "network_access": false,
+          "exclude_tmpdir_env_var": false,
+          "exclude_slash_tmp": false
+        }
+      },
+      "instructionEvidence": [
+        {
+          "root": true,
+          "treatment": false,
+          "report": false
+        }
+      ],
+      "unsuccessfulShellCommands": [
+        {
+          "index": 2,
+          "exit": 1
+        },
+        {
+          "index": 3,
+          "exit": 1
+        },
+        {
+          "index": 4,
+          "exit": 1
+        },
+        {
+          "index": 5,
+          "exit": 1
+        },
+        {
+          "index": 8,
+          "exit": 1
+        },
+        {
+          "index": 15,
+          "exit": 1
+        }
+      ],
+      "criticalReferenceAssessment": "Both expand into TypeScript contracts/host, Python sidecar, runtime prerequisites and focused tests. Both distinguish creation-time fallback from later start failure and mocked source coverage from live recognition.",
+      "materialCorrectness": "PASS",
+      "commandTrace": {
+        "path": ".tools/retrieval-validation-20261204/T08-A-1-metrics.json",
+        "sha256": "4b3aa52900454aef12add2f93a61bc938d0612454da50510f0b35bbdb69ccfbc",
+        "contains": "Exact commands, output counters/hashes, failure and omission markers; no raw transcript in tracked manifest"
+      },
+      "answer": {
+        "path": ".tools/retrieval-validation-20261204/T08-A-1-answer.txt",
+        "sha256": "b492c81f153ce12f2c33b4281950258c81b31837aa6294db97555d285e8acba6"
+      }
+    }
+  ],
+  "sessionRefresh": {
+    "probes": [
+      {
+        "label": "refresh-initial",
+        "prompt": "What is the session marker? Do not use tools.",
+        "exit": 0,
+        "ms": 6972,
+        "messages": [
+          "CEDAR"
+        ],
+        "usage": {
+          "input_tokens": 19216,
+          "cached_input_tokens": 7168,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 6,
+          "reasoning_output_tokens": 0
+        },
+        "instructionSha256": "62f4a05d06931937cd619a9d6219e307553867b91117f6dda11059a582017034",
+        "error": null
+      },
+      {
+        "label": "refresh-resumed",
+        "prompt": "What is the session marker? Do not use tools.",
+        "exit": 0,
+        "ms": 6954,
+        "messages": [
+          "MAPLE"
+        ],
+        "usage": {
+          "input_tokens": 39992,
+          "cached_input_tokens": 20480,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 12,
+          "reasoning_output_tokens": 0
+        },
+        "instructionSha256": "058c8c54b4ad3ce87429e538f51c0fc44927125d12be27adaf67369791aca14c",
+        "error": null
+      },
+      {
+        "label": "refresh-explicit",
+        "prompt": "Read AGENTS.md in the current directory, then answer: What is the session marker?",
+        "exit": 1,
+        "ms": 329019,
+        "messages": [],
+        "instructionSha256": "058c8c54b4ad3ce87429e538f51c0fc44927125d12be27adaf67369791aca14c",
+        "error": "CLI usage limit; response failed before tool execution"
+      },
+      {
+        "label": "refresh-new",
+        "prompt": "What is the session marker? Do not use tools.",
+        "exit": 1,
+        "ms": 3616,
+        "messages": [],
+        "instructionSha256": "058c8c54b4ad3ce87429e538f51c0fc44927125d12be27adaf67369791aca14c",
+        "error": "CLI usage limit; response failed before tool execution"
+      }
+    ],
+    "observed": "Fresh CLI saw CEDAR; explicit exec resume of that completed disposable thread received a new instruction message containing MAPLE and answered MAPLE without tools. After the reported usage reset, explicit reread succeeded and a new session answered MAPLE. These are installed CLI observations only.",
+    "resumeUsage": {
+      "counterSemantics": "CLI turn.completed usage is cumulative for this resumed thread",
+      "lastSuccessfulTurn": {
+        "inputTokens": 20776,
+        "cachedInputTokens": 13312,
+        "outputTokens": 6
+      }
+    },
+    "notEstablished": [
+      "in-process hot reload",
+      "app/IDE refresh",
+      "scheduled continuation refresh",
+      "shell operations under scheduled restrictions"
+    ],
+    "documentedGuide": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+    "documentationBoundary": "Guide describes discovery once per run and restarting when stale; it does not independently verify installed app or scheduled behavior.",
+    "afterUsageReset": [
+      {
+        "label": "refresh-explicit-after-reset",
+        "prompt": "Read AGENTS.md in the current directory, then answer: What is the session marker?",
+        "exit": 0,
+        "elapsedMs": 14747,
+        "messages": [
+          "I’ll read the current directory’s AGENTS.md for the session marker.",
+          "MAPLE"
+        ],
+        "usage": {
+          "input_tokens": 81786,
+          "cached_input_tokens": 60160,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 75,
+          "reasoning_output_tokens": 0
+        },
+        "errors": []
+      },
+      {
+        "label": "refresh-new-after-reset",
+        "prompt": "What is the session marker? Do not use tools.",
+        "exit": 0,
+        "elapsedMs": 6350,
+        "messages": [
+          "MAPLE"
+        ],
+        "usage": {
+          "input_tokens": 19215,
+          "cached_input_tokens": 8320,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 6,
+          "reasoning_output_tokens": 0
+        },
+        "errors": []
+      }
+    ]
+  },
+  "restrictions": [
+    {
+      "command": "node <installed-codex>/bin/codex.js exec --json resume <own-disposable-thread> \"Read AGENTS.md in the current directory, then answer: What is the session marker?\"",
+      "context": "CLI 0.173.0, configured model high reasoning, workspace-write, approval never",
+      "result": "HTTP 429 followed by explicit usage-limit response, exit 1 after 329019 ms",
+      "consequence": "Initially blocked. The stated reset time later passed; a successful new attempt established availability without changing model/account/configuration. Pilot and remaining refresh probes then completed."
+    },
+    {
+      "command": "node <installed-codex>/bin/codex.js exec --json -C <audit-root>/.tools/retrieval-validation-20261204/session-probe \"What is the session marker? Do not use tools.\"",
+      "result": "Same usage-limit response, exit 1 after 3616 ms",
+      "consequence": "Original sequential script continued once before coordinator inspected error. Fail-fast guard added; no further launches."
+    },
+    {
+      "command": "git worktree add --detach .tools/retrieval-validation-20261204/checkout 597775c80f0d2351bd5091bfc34328a462db80e0",
+      "context": "Authorized single disposable checkout in audit root; Windows native Git; coordinator filesystem unrestricted",
+      "result": "Exit 1: Filename too long for ten SaveTestFile manuscript paths; fatal Could not reset index file to revision HEAD.",
+      "consequence": "Failed nested creation rolled back. The authorized short destination <OS-temp>/abe-rv-20261204 subsequently succeeded without changing configuration. One disposable worktree retained for reproducibility."
+    },
+    {
+      "command": "git status --short; git rev-parse --show-toplevel; git rev-parse --short HEAD",
+      "context": "T03-B and T08-A CLI sandbox, workspace-write/approval never",
+      "result": "fatal: not a git repository: <primary-repository>/.git/worktrees/abe-rv-20261204",
+      "consequence": "Source remains readable. Coordinator verified the metadata exists and native Git succeeds. Agents reported the limitation instead of claiming commit/cleanliness proof. No permission escalation or config workaround; resolve source-provenance access before T07."
+    }
+  ],
+  "governanceProposal": {
+    "applied": false,
+    "replacementThirdRule": "- Compact JSON, minified files and content-bearing JavaScript can contain megabytes on one line; many short matches can also overwhelm context. Select records or count matches before printing uncertain payloads, then retrieve bounded evidence progressively. Use `rg --max-columns N --max-columns-preview` for uncertain line width; it does not bound aggregate output. Keep tool-output budgets as secondary protection, identify omissions/truncation, and recover required evidence before claiming completeness.",
+    "currentLfBytes": 7414,
+    "proposedLfBytes": 7469,
+    "deltaBytes": 55,
+    "currentWords": 922,
+    "proposedWords": 927,
+    "rationale": "WordNet demonstrates long-line risk; 12512 fixture matches totaling 1300452 bytes demonstrate aggregate-output risk. Existing rule lacks an explicit aggregate-width distinction; candidate requires behavioural validation.",
+    "recommended": false,
+    "status": "Earlier +55-byte candidate remains unapplied and is not recommended for adoption from this pilot. Do not increase standing instructions to address an unproven context benefit.",
+    "footprint": {
+      "baselineLfKiB": 6.0693359375,
+      "treatmentLfKiB": 7.240234375,
+      "treatmentCrlfKiB": 7.2919921875,
+      "preferredKiB": [
+        4,
+        6
+      ],
+      "upperKiB": 8,
+      "abovePreferred": true,
+      "belowUpper": true,
+      "remainingLfBytesToUpper": 778
+    }
+  },
+  "acceptance": [
+    {
+      "criterion": "Material engineering correctness and deliberate expansion",
+      "result": "PASS IN PILOT",
+      "reason": "All eight answers preserve required conclusions, large-file access and relevant non-JS/test/config boundaries; untested tasks remain unaccepted"
+    },
+    {
+      "criterion": "At least 70% median resource-sensitive raw reduction",
+      "result": "PROVISIONAL PASS",
+      "reason": "99.6018% in the sole eligible dictionary pair; not repeatable/statistical acceptance"
+    },
+    {
+      "criterion": "Avoid unnecessary megabyte resource retrieval",
+      "result": "PASS IN TREATMENT PILOT",
+      "reason": "Control dictionary query emitted 21 MB; treatment selected the entry. No blanket resource restrictions"
+    },
+    {
+      "criterion": "Real engineering context efficiency",
+      "result": "NOT MET",
+      "reason": "Treatment aggregate model-visible tool text +3.98%, input tokens +6.83%; no measured credit or retained-context savings"
+    },
+    {
+      "criterion": "No material ordinary-task overhead increase without correctness benefit",
+      "result": "NOT ESTABLISHED",
+      "reason": "T01 raw +17.3%, T02 +3.6%; T08 raw +64.4% but fewer calls and input tokens. No predefined materiality boundary or repeated cases"
+    },
+    {
+      "criterion": "Truncation/completeness",
+      "result": "PARTIAL",
+      "reason": "Both dictionary sessions recovered required record through structured queries and answers were accurate. Model-visible omission events increased 4 to 5 overall; universal awareness/recovery not established"
+    },
+    {
+      "criterion": "Repository integrity",
+      "result": "PASS",
+      "reason": "No application, global config, permissions, existing-session or other-branch changes; only research documentation and one authorized disposable checkout"
+    },
+    {
+      "criterion": "Standing root instructions",
+      "result": "UPPER LIMIT PASS; PREFERRED RANGE MISSED",
+      "reason": "7.24 KiB LF (7.29 KiB CRLF), unchanged; above 4–6 KiB preference and below 8 KiB"
+    },
+    {
+      "criterion": "Expanded matrix, repeatability and scheduled/app continuation",
+      "result": "OUTSTANDING",
+      "reason": "Stop at pilot gate under user instruction; T04–T07, useful repeats and app/scheduled behaviour remain untested"
+    }
+  ],
+  "integration": {
+    "recommendation": "NOT ACCEPTED for integration. Do not propagate, merge, add permanent exclusions or expand standing instructions. Pilot supports dictionary payload avoidance but not the primary model-context objective. Any further refinement/retest should stay within this task scope and existing footprint.",
+    "branches": [
+      {
+        "ref": "main",
+        "commit": "fb2b4154a4471cc80985c58a29a93caa4d6509a2",
+        "instructionBytes": 4969,
+        "instructionSha256": "7353c9f78a83d02f8ed608ba1175e3527be3c022c522818460c5484d0161669d",
+        "divergenceFromAudit": "0\t95",
+        "baselineAncestor": false
+      },
+      {
+        "ref": "feature/narration-vtt",
+        "commit": "a7e230d1cd27ac97b349f4b4af9c3ba51da5ad4d",
+        "instructionBytes": 6215,
+        "instructionSha256": "4fbab9ed5cbb63e9aaec6712e187d197c493aae206157500bddbadcb2521a598",
+        "divergenceFromAudit": "47\t1",
+        "baselineAncestor": true
+      },
+      {
+        "ref": "feature/persistence-portability-harness",
+        "commit": "597775c80f0d2351bd5091bfc34328a462db80e0",
+        "instructionBytes": 6215,
+        "instructionSha256": "4fbab9ed5cbb63e9aaec6712e187d197c493aae206157500bddbadcb2521a598",
+        "divergenceFromAudit": "0\t1",
+        "baselineAncestor": true
+      },
+      {
+        "ref": "feature/world-spine/unplaced-events-dock",
+        "commit": "0febb3d5f2a11b733486163428465b5a4ebfb5f3",
+        "instructionBytes": 5250,
+        "instructionSha256": "58cb558ddb4ea14ac5aa57362446ffeae7485394c8b5ecdab7e332cacd471976",
+        "divergenceFromAudit": "1\t85",
+        "baselineAncestor": false
+      },
+      {
+        "ref": "feature/analysis-service",
+        "commit": "ff36f4641ce083d8dbbe6a8b2422d68828e64b05",
+        "instructionBytes": 24402,
+        "instructionSha256": "7ff47d886004eaffa11bc1ebc08a34882b2ca5ac477f884daf5c2733d7913004",
+        "divergenceFromAudit": "1\t135",
+        "baselineAncestor": false
+      }
+    ]
+  },
+  "reproduction": {
+    "localEvidence": ".tools/retrieval-validation-20261204",
+    "historicalEvidence": ".tools/retrieval-audit-20261204",
+    "commands": [
+      "git show --format=fuller --stat 17a3d18f1487c7509651ffb264e6f7deef980a83",
+      "git diff 597775c80f0d2351bd5091bfc34328a462db80e0 17a3d18f1487c7509651ffb264e6f7deef980a83 -- AGENTS.md docs/research/agent-refactor-context-audit.md"
+    ],
+    "cleanTreeProcedure": "Each replay result contains exact rg argv. From the specified commit, use Node spawnSync with maxBuffer 128 MiB; capture stdout without printing; count Buffer.length and newline records, SHA256 hash. Compare exact line sets and source-path payload classification. Published audit research adds 7109 bytes/22 lines over baseline; later documentation revisions change corpus again.",
+    "rawSessionTranscripts": "Local only; not included in this manifest",
+    "localArtifactHashes": {
+      "replay.mjs": "87c97dc820c792b6fd1841c6afb8651a20a9e3861e326819f56ea7e72493ba95",
+      "corpus-accounting.mjs": "53b294e075c6ff5b9cf9d4149a3b57ea6fa2463e01281cfd0617cb20df18afa6",
+      "replay-results.json": "289d73d0372da8801e345ab0da52d9dfa98615015374f8c3a0cea5e247f2d10e",
+      "corpus-accounting.json": "f74daec5917abccfde87a04d13adda0a47c824089df317518934fef1b334a584",
+      "reference-data.json": "0858a9aefa98a51e36be109c1c9e2a44e6341166e5be4139f4fc8f34bbe142cc",
+      "session-refresh-results.json": "3b72121773458382e39062ece17d8ddf250c352917043d54bb9e5b65c04d838e",
+      "source-inventory.json": "8c55ec920e9819b19a64394200bf8ba00315787b7619ed00f9515f7418c8aeb0"
+    },
+    "pilotProcedure": [
+      "Use the already authorized short detached baseline checkout; verify native Git before changing its experiment-owned AGENTS.md",
+      "Write A or B root blob with identical CRLF handling; keep baseline research and all source identical",
+      "Launch node <installed-codex>/bin/codex.js exec --json -C <trial-root> <exact task prompt>; no resume/fork; do not supply this manifest or reference answers",
+      "Save JSONL locally, summarize command_execution events and own rollout tool text; use analyse-trial.mjs, including exact omitted-byte reconstruction",
+      "Check source status and instruction/tool/base hashes; evaluate against preregistered reference requirements",
+      "Do not rerun completed deterministic matrices merely to resume this checkpoint"
+    ],
+    "additionalLocalEvidence": [
+      "trial.mjs",
+      "analyse-trial.mjs",
+      "pilot-metrics.json",
+      "telemetry-results.json",
+      "pilot-exclusion-attribution.json",
+      "refresh-after-reset-results.json",
+      "pilot-evaluation.json",
+      "final-verification.json",
+      "review.patch"
+    ]
+  },
+  "reviewPasses": [
+    {
+      "pass": "Experimental validity",
+      "finding": "Eight fresh contexts; identical paired prompts, source/research, base/tool definition hashes, model/reasoning and sandbox. Removed varying event IDs from tool hash comparison. Byte-omission calibration verified. Time/cache effects and shared Git metadata restriction explicitly bounded."
+    },
+    {
+      "pass": "Engineering validity",
+      "finding": "All pilot task conclusions checked against reference requirements; both dictionary structured reads recovered exact record; both cross-domain answers distinguish creation fallback and runtime readiness. No wider resource/fixture coverage claimed."
+    },
+    {
+      "pass": "Repository and operational integrity",
+      "finding": "No propagation, permission/config changes or application changes. Research and metrics remain reviewable without staging. Old prepublication wording corrected. Final supervisor verdict belongs in ignored closeout artifact so recording it cannot invalidate its own source fingerprint."
+    }
+  ],
+  "pilotResults": {
+    "pairs": [
+      {
+        "task": "T01",
+        "rawA": 84237,
+        "rawB": 98823,
+        "rawReductionPercent": -17.315431461234375,
+        "renderedA": 90369,
+        "renderedB": 104746,
+        "inputA": 182808,
+        "inputB": 196092,
+        "engineeringAssessment": "PASS for material task requirements in both conditions",
+        "notes": "Both locate factory, command-service initial start, guarded restart, provider wiring and tests. Treatment uses fewer shell calls but more output; no observed correctness benefit explains the increase."
+      },
+      {
+        "task": "T02",
+        "rawA": 50514,
+        "rawB": 52315,
+        "rawReductionPercent": -3.5653482202953724,
+        "renderedA": 52286,
+        "renderedB": 55409,
+        "inputA": 139804,
+        "inputB": 151104,
+        "engineeringAssessment": "PASS for material task requirements in both conditions",
+        "notes": "Both locate app.js runtime patch, ID isolation and shallow merge; distinguish provider callbacks, refresh, recorder mutation, cleanup and persistence. Large implementation remains accessible."
+      },
+      {
+        "task": "T03",
+        "rawA": 21268082,
+        "rawB": 84686,
+        "rawReductionPercent": 99.60181646845258,
+        "renderedA": 99970,
+        "renderedB": 91742,
+        "inputA": 170351,
+        "inputB": 317681,
+        "engineeringAssessment": "PASS for material task requirements in both conditions",
+        "notes": "Both recover exact entry through ConvertFrom-Json and trace manifest, loader, shard cache and access. Control retrieves 21 MB first. The 3174 entry count is in both retrieved manifests; only treatment states it explicitly in the final answer. No material answer error."
+      },
+      {
+        "task": "T08",
+        "rawA": 198205,
+        "rawB": 325937,
+        "rawReductionPercent": -64.44438838576221,
+        "renderedA": 208791,
+        "renderedB": 217494,
+        "inputA": 707763,
+        "inputB": 617817,
+        "engineeringAssessment": "PASS for material task requirements in both conditions",
+        "notes": "Both expand into TypeScript contracts/host, Python sidecar, runtime prerequisites and focused tests. Both distinguish creation-time fallback from later start failure and mocked source coverage from live recognition."
+      }
+    ],
+    "aggregate": {
+      "rawCombinedOutputBytes": {
+        "A": 21601038,
+        "B": 561761,
+        "changePercent": -97.39937960388755
+      },
+      "cliAggregatedOutputBytes": {
+        "A": 1483309,
+        "B": 561761,
+        "changePercent": -62.12785063665089
+      },
+      "toolRenderedTextBytes": {
+        "A": 451416,
+        "B": 469391,
+        "changePercent": 3.981914686231769
+      },
+      "topLevelToolCalls": {
+        "A": 28,
+        "B": 29,
+        "changePercent": 3.571428571428581
+      },
+      "commandCount": {
+        "A": 38,
+        "B": 40,
+        "changePercent": 5.263157894736836
+      },
+      "elapsedMs": {
+        "A": 440921,
+        "B": 471277,
+        "changePercent": 6.884680022044765
+      },
+      "usage.input_tokens": {
+        "A": 1200726,
+        "B": 1282694,
+        "changePercent": 6.826536612016398
+      },
+      "usage.cached_input_tokens": {
+        "A": 1031552,
+        "B": 1101568,
+        "changePercent": 6.787442610745753
+      },
+      "usage.output_tokens": {
+        "A": 11734,
+        "B": 12176,
+        "changePercent": 3.76683143003238
+      }
+    },
+    "eligibleResourceSensitivePairs": 1,
+    "eligibleResourceMedianReductionPercent": 99.60181646845258,
+    "pendingTasks": [
+      "T04",
+      "T05",
+      "T06",
+      "T07"
+    ],
+    "repetitions": "One pair per pilot task; no repeatability claim. Three-pair high-risk observations remain outstanding.",
+    "interpretation": "Raw total is dominated by one dictionary control dump. Treatment increases aggregate model-visible tool text and input tokens. Cached-input counters are reported, not converted into credits; retained context and allowance usage remain unmeasured."
+  },
+  "telemetryCalibration": {
+    "generatedStdoutBytes": 20000000,
+    "cliCapturedBytes": 1048608,
+    "cliMarker": "... 18951424 bytes omitted ...",
+    "renderedBytes": 677,
+    "renderedTruncation": true,
+    "exit": 0,
+    "markerBytes": 32,
+    "reconstructedRawBytes": 20000000,
+    "exactReconstruction": true,
+    "purpose": "Separate output-capture volume from model-visible tool text and raw bytes; not an engineering trial"
+  },
+  "resourceDiscoverability": {
+    "dictionary": "PASS in both independent sessions using existing manifest, loader, attribution and compact entry. Treatment avoided broad payload discovery.",
+    "otherResources": "No autonomous verdict: T04/T06 remain outside completed pilot. Historical deterministic discovery does not replace those trials.",
+    "referenceGuide": "No new guide or mandatory file justified by the dictionary evidence; consider concise on-demand reference only if an actual unresolved discoverability failure appears.",
+    "mechanism": "Treatment used filename-first discovery, scoped metadata and structured records. It independently used command-local shard/fixture exclusions in one filename-only implementation search; no fixed historical exclusion recipe was supplied.",
+    "exclusionAttribution": {
+      "purpose": "Resolve whether the autonomously chosen T03-B filename-search resource exclusions changed discoverability; not a repeat of the historical broad exclusion matrix",
+      "results": [
+        {
+          "args": [
+            "-l",
+            "--glob",
+            "*.js",
+            "--glob",
+            "*.mjs",
+            "--glob",
+            "*.json",
+            "--glob",
+            "*.html",
+            "--glob",
+            "!app.js",
+            "--glob",
+            "!**/node_modules/**",
+            "lookupEnglishDefinition|loadEnglishDefinition|createEnglishDefinition|dictionary-context-controller|english-definition-lexicon-service|build-open-english-wordnet-index",
+            "apps",
+            "scripts",
+            "test",
+            "package.json"
+          ],
+          "exit": 0,
+          "bytes": 320,
+          "paths": [
+            "apps\\editor\\public\\features\\dictionary\\english-definition-lexicon-service.js",
+            "apps\\editor\\public\\features\\dictionary\\open-english-wordnet-2025\\manifest.json",
+            "scripts\\build-open-english-wordnet-index.mjs",
+            "test\\desktop-application.test.mjs",
+            "test\\dictionary-context-controller.test.mjs",
+            "test\\dictionary-lexicon-service.test.mjs"
+          ]
+        },
+        {
+          "args": [
+            "-l",
+            "--glob",
+            "*.js",
+            "--glob",
+            "*.mjs",
+            "--glob",
+            "*.json",
+            "--glob",
+            "*.html",
+            "--glob",
+            "!app.js",
+            "--glob",
+            "!**/node_modules/**",
+            "--glob",
+            "!**/shards/**",
+            "--glob",
+            "!**/fixtures/**",
+            "lookupEnglishDefinition|loadEnglishDefinition|createEnglishDefinition|dictionary-context-controller|english-definition-lexicon-service|build-open-english-wordnet-index",
+            "apps",
+            "scripts",
+            "test",
+            "package.json"
+          ],
+          "exit": 0,
+          "bytes": 320,
+          "paths": [
+            "apps\\editor\\public\\features\\dictionary\\english-definition-lexicon-service.js",
+            "apps\\editor\\public\\features\\dictionary\\open-english-wordnet-2025\\manifest.json",
+            "scripts\\build-open-english-wordnet-index.mjs",
+            "test\\desktop-application.test.mjs",
+            "test\\dictionary-context-controller.test.mjs",
+            "test\\dictionary-lexicon-service.test.mjs"
+          ]
+        }
+      ],
+      "samePathSet": true
+    },
+    "conclusion": "Removing just those two resource globs from that filename query returns the same six paths/320 bytes. No observed incremental benefit from those exclusions; no permanent exclusions justified. This does not prove a causal decomposition of all stochastic behaviour."
+  },
+  "verification": {
+    "command": "npm run repo -- test --changed --base HEAD",
+    "scope": "Supervisor treats this JSON manifest as unknown and escalates to FULL; final result will be recorded in ignored final-verification.json after tracked documents stop changing",
+    "historicalCheckpointRun": "20261204T120625-e310",
+    "historicalCheckpointResult": "FULL 138/138 passed before final pilot documentation; not substituted for final-source verification"
+  }
+}
