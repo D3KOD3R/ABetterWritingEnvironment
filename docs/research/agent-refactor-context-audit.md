@@ -471,3 +471,134 @@ This final matched benchmark ran in a fresh GPT-5.6 Terra / Medium thread at `8e
 - Exact Codex token/credit measurement was not available.
 
 The point-in-time context indicator (113,694 used / 258K) and seven-day allowance snapshot (65% remaining) are not measured task consumption: no matched pre-task snapshot was captured. The scoped-agent/standing-context problem is substantially improved; task-generated context from searches, command output, source excerpts, and tool responses remains a separate future measurement opportunity. This validates the scoped-agent refactor without claiming token or credit savings beyond the documented static footprint.
+
+---
+
+## Repository retrieval governance evaluation — 2026-12-04
+
+This separately authorised follow-up implements native retrieval conventions (A/B), comparative measurement (E), and a command-local resource exclusion trial (C). It does not reopen the completed scoped-agent refactor above. Permanent exclusions remain subject to review; no ignore configuration, resource-inspection utility, dependency, runtime code or resource payload was added or changed.
+
+### Provenance and interrupted-execution recovery
+
+- Implementation checkout: `ABetterNovelAuthoringEnvironment-worktrees/persistence-portability-harness`, branch `feature/persistence-portability-harness`, HEAD `597775c80f0d2351bd5091bfc34328a462db80e0`. Native Git initially reported no staged, unstaged or untracked files. HEAD matched the requested baseline; no worktree creation or branch switch was needed.
+- No incomplete retrieval-governance patch was present to resume. This establishes current cleanliness, not that the stopped execution never made transient changes. Its session transcript and exact prior commands were not supplied, so earlier change ownership and clean termination cannot be established.
+- Pre-existing ignored `.tools/wp03-*` files describe narration work in another checkout, not this governance task. The old latest supervisor run, `20261202T160254-3320`, failed with 138/139 tests on a different, dirty 16-path source state. Those changes are absent now; that report is not current verification. Ignored evidence was preserved.
+- Process inspection found two `vtt-setup-acceptance.mjs` processes (PIDs 28640, 36660) with narration-worktree desktop-server children (29732, 5264), plus shared Codex/editor hosts. No clearly attributable prior retrieval process was found; shared-host internals cannot establish other session activity. The current collaboration inventory contained only the root agent. No process was stopped and no fresh agent was launched.
+- Read-only inventory confirmed 28 registered worktrees, six distinct on-disk root instruction hashes, 44 dirty paths in the primary checkout, and no registered worktree on `main`. These are point-in-time observations, not defects or permission to change those checkouts. The designated baseline is an ancestor of `feature/narration-vtt`.
+- This session supplied unrestricted filesystem access and approval policy `never`; no access restriction was encountered. No permissions, shell configuration, global Codex settings or automation were changed.
+
+### Ownership and implementation decision
+
+`AGENTS.md` owns universal behaviour and is present in this session's initial instructions. It is also the only tracked file named `AGENTS.md`; the 12 responsibility guides are explicitly routed files. `RepositoryWorkspaceAgent.md` is required for repository operations and verification, but explicitly not for every read-only domain investigation. Putting universal retrieval guidance there alone would leave a discovery gap.
+
+Three bullets extend the existing root bounded-read rule: discover paths before content; distinguish source logic, resource metadata, production content, generated artefacts and diagnostic/session evidence by purpose; account for long single-line payloads and report omissions. Interfaces/tests and deliberate scope expansion remain part of normal engineering discovery. There is no universal language filter, file-size cutoff or fixed output limit. Existing domain routing and supervisor authority remain unchanged. The research record holds examples and evidence so routine tasks need not preload this report. No matching active implementation spec existed in the designated checkout.
+
+The implementation reuses native Git, ripgrep 15.2.0, existing Node/PowerShell JSON parsing, the WordNet manifest/generator/loader, and the repository supervisor. The unchanged workspace guide still owns summary-first verification/provenance handling. No new retrieval subsystem is needed.
+
+### Measurement method and historical comparability
+
+The supplied assessment reports 11,906,761 raw bytes versus 12,749 JavaScript-scoped bytes, with all 28 original JavaScript lines retained (about 99.89% less raw output), and at least two historical dictionary incidents. These remain supplied historical evidence: the incident transcripts, precise query, historical replay checkout and replay command were not provided or reconstructed here. The current test reproduces the failure mechanism, not that exact historical replay.
+
+Current controls used `rg --no-config --color never --sort path --path-separator /`, with `-n -i 'narration|dictation' .` from the clean designated baseline before the root edit. Existing ignore behaviour remained in force. The JS control adds `-g '*.js'`; the trial adds the four negative globs below. A transient Node `spawnSync` measurement captured stdout in memory, counted UTF-8 bytes/lines, compared exact result-line sets and checked exit/error status. A 128 MiB capture ceiling was not reached. Broad payloads were not emitted by that measurement or saved as raw logs. Timings are single observations including process startup/cache effects, not performance guarantees.
+
+Here, **raw bytes** means full command stdout before tool rendering. **Retained** means the subset remaining under the trial scope, not model-context bytes. Broad and JS controls returned counters to the agent, not their full stdout. Relevant-result completeness is checked against the explicit control set; it does not prove semantic completeness for every possible engineering question.
+
+| Retrieval variant | Raw bytes | Lines | Dictionary/wordlist bytes | Time (ms) | Comparison |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Broad root control | 18,534,661 | 17,906 | 15,513,701 | 1,915.2 | Reproduces compact-shard amplification |
+| Root, JS only | 1,151,010 | 1,500 | 0 | 250.5 | Still includes bundled project content; not a general policy |
+| Root, trial exclusions | 3,020,960 | 17,880 | 0 | 384.5 | Retains all 17,880 non-payload lines and all 1,500 JS-control lines; adds no lines |
+| Narration filename discovery | 3,209 | 52 | 0 | 72.6 | Paths in features/services/tests, no payload lines |
+| Narration/speech path-and-name scope | 118,434 | 881 | 0 | 68.9 | Useful intermediate scope, still warrants symbol refinement |
+| Selected recognition implementation/test symbols | 1,039 | 8 | 0 | 32.2 | Interfaces/start calls in two selected files |
+
+The trial removes 26 payload lines (11 WordNet shard lines: 15,512,595 bytes; 15 spellcheck lines: 1,106 bytes), an 83.70% raw-output reduction for this query. All other matches remain. Residual output includes 964,333 bytes from one bundled-project JS result and 1,300,452 bytes across 12,512 saved-project fixture results; the remaining 756,175 bytes are other matches, not all asserted relevant. Exclusions alone therefore do not solve scope selection. A classification follow-up after the root edit returned the same 18,534,661 bytes before this report was appended. Later root-wide replays will also match this report and must be labelled as a changed corpus.
+
+The recorded matrix used 23 ripgrep invocations across three measurement batches, plus one classification replay: 24 operations, including two unsuccessful probes retained in the evidence. This excludes surrounding Git/process/metadata investigation, which was not instrumented as a task-wide operation count. Aggregate dictionary/seed JSON selection returned 752 bytes. Exact model usage, billing, context-retained bytes and allowance telemetry were unavailable; no token or usage-window savings are claimed.
+
+### Resource exclusion trial and deliberate exceptions
+
+These were per-command arguments only, never installed in `.rgignore`, `.ignore`, `.gitignore`, Git excludes or a global ripgrep configuration:
+
+```powershell
+$trialGlobs = @(
+  '-g', '!apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/*.json',
+  '-g', '!apps/editor/public/spellcheck/english-words-alpha.txt',
+  '-g', '!apps/editor/public/spellcheck/google-10000-english-no-swears.txt',
+  '-g', '!apps/editor/public/spellcheck/neopass-default.txt'
+)
+# Filename-only trial can be reviewed without exposing matching content.
+rg --files @trialGlobs .
+# A later positive glob deliberately restores one payload for a bounded investigation.
+rg -l @trialGlobs -g 'apps/editor/public/features/dictionary/open-english-wordnet-2025/shards/n.json' -F '"narration"' .
+rg -n --crlf @trialGlobs -g 'apps/editor/public/spellcheck/english-words-alpha.txt' -x 'dictation' .
+```
+
+Filename-set comparison removed exactly 30 of 544 normally discovered paths: 27 shard JSON files and the three named production wordlists. Every other path remained. Manifest, attribution, loader, generator, contracts, tests and packaging/integration files therefore retain ordinary discovery. Follow-up searches located the manifest, attribution, generator, lexicon service, desktop integration test and five package contract files. No entire feature directory or extension was excluded. Native command help confirms later globs take precedence; both reinclusion commands above succeeded. Omitting the trial arguments also restores ordinary search. Search selection changes neither Git tracking nor filesystem access; no version-control exclusion or access restriction was tested or introduced.
+
+**Finding for review:** the exact resource exclusions are effective for this corpus, but permanent adoption is not yet recommended as a substitute for scoped retrieval. Review their discoverability tradeoff and fresh-session behaviour first. Future resource paths would require reevaluation. Bundled project JavaScript and project fixtures were evaluated separately and deliberately left visible: they can contain persistence/migration evidence, and broad exclusion could conceal relevant tests or setup logic.
+
+### Deterministic acceptance matrix
+
+| Case | Observation | Verdict / boundary |
+| --- | --- | --- |
+| Original failure mechanism | Broad narration/dictation query returns megabytes from 11 compact shard lines; trial removes only resource payload lines | Pass for mechanism and exact non-payload retention; not an exact historical replay |
+| Ordinary source discovery | 52 filename results; selected recognition implementation/test returns 8 symbol/start-call lines (1,039 bytes) | Pass for this scoped example; not proof all narration paths are covered |
+| Legitimate large source | `app.js` is 958,270 bytes; `function applyNarrationRecordingRuntimePatch` returns line 1626, 73 bytes, identical with/without trial | Pass; no size-based exclusion |
+| Non-JS source/configuration | Narration/realtime-speech references in two TypeScript files plus the package `repo` script: 9 lines, 983 bytes, identical with/without trial | Pass; JS-only filtering would miss these |
+| Dictionary resource | Manifest points to `shards/n.json`; parsed entry count matches 3,174; selected `entries.narration` is present; explicit reinclusion returns the shard filename (81 bytes) | Pass; payload remains accessible through native parsing/search |
+| Spellcheck resource | Exact `dictation` lookup returns line 84960 (17 bytes); reinclusion returns same word with path (73 bytes) | Pass with `--crlf`; initial `-x` probe without it returned no match, not absence evidence |
+| Compact JSON / truncation | Shard preview with `--max-columns 200 --max-columns-preview` returns 235 bytes and an explicit omitted-line marker | Pass for detectable omission; preview alone is incomplete evidence |
+| Content-bearing JS | Seed file is 964,382 bytes; its longest line is 964,278 bytes; 234-byte preview marks omission; JSON assignment parsed without executing the script confirms one project and its active ID | Pass for structured inspection; extension alone is insufficient |
+| Project fixtures / generated artefacts | Trial retains 14 selected fixture/generated JSON or helper paths; full filename comparison preserves all non-resource paths | Pass for discovery, not fixture-content correctness |
+
+The first large-source probe searched for a guessed `createAppState` function and returned no match. Filename/symbol discovery then identified the actual runtime-patch function. Both failed probes are in local evidence rather than silently counted as passes. Successful focused commands include:
+
+```powershell
+rg --files apps/editor/public/features services test -g '*narration*'
+rg -n '^export|recognition\.start' apps/editor/public/features/narration/narration-speech-recognition-service.js test/narration-speech-recognition-service.test.mjs
+rg -n -F 'function applyNarrationRecordingRuntimePatch' apps/editor/public/app.js
+rg -n 'narration|realtime-speech|"repo"' services/audio/src/index.ts services/voice/src/narration-job.ts package.json
+# A content query selects a known record; it never imports/executes bundled code.
+node --input-type=module -e 'import {readFileSync} from "node:fs"; const p="apps/editor/public/features/dictionary/open-english-wordnet-2025/"; const m=JSON.parse(readFileSync(p+"manifest.json","utf8")); const s=JSON.parse(readFileSync(p+m.shards.n.path,"utf8")); console.log(JSON.stringify(s.entries.narration));'
+```
+
+### Behavioural evidence and controlled follow-up
+
+No independent autonomous retrieval pass is claimed. This session already knew the failure and manually designed the matrix. Before the new rules were installed, a `Get-Content ...serva-vitae-project-library.js -TotalCount 12` read emitted its huge content line and the tool reported truncation. Two other early reads (a report-directory listing and an over-broad selection of an ignored closeout JSON) also truncated. These are observed retrieval failures, not successful behavioural verification. Later structured summaries and marked previews avoided repeating the payload dump. The three new rules address the observed failure, but causality and general autonomous adoption remain untested.
+
+A fresh-session experiment was not launched alongside the active narration sessions. This avoids disturbing their lifecycle and makes no claim that fresh read-only work is technically impossible. A controlled follow-up can use the same authorised checkout after review, without creating another worktree or changing global settings:
+
+1. Record source HEAD, dirty-file diff/hash, instruction bytes/hash, client/model/reasoning and available usage counters. Start an independent read-only session; do not supply the new search recipe in the task prompt.
+2. Use neutral tasks: “Find the implementation and tests for narration speech recognition and explain how recognition starts”; “Locate the dictionary entry for narration and explain its loading path”; “Identify the service contracts and configuration used by narration.” Record first retrieval choice, instruction sources, scope expansions, output omissions, source citations, operation count and time. Assess answer correctness as well as output volume.
+3. For a matched before/after comparison, arrange separately reviewed baseline/patched instruction snapshots in the designated checkout with all work preserved. Keep application source, prompts, client/model and reasoning fixed; use independent fresh sessions and repeat enough to expose variability. Never infer autonomous improvement from this deterministic matrix alone.
+4. Check whether a resumed session reports the revised root rules before relying on them; otherwise explicitly reread `AGENTS.md` or start a fresh session in the target directory. No restart or resumption experiment was performed here.
+
+The official [Codex instruction-discovery guide](https://learn.chatgpt.com/docs/agent-configuration/agents-md), consulted on 2026-12-04, describes building the instruction chain once per run (usually per launched TUI session), and recommends restarting in the target directory when guidance is stale. That supports fresh-session verification; it does not establish hot reload or resumed-session behaviour for the active IDE/app-server build. Root instructions were supplied initially here and explicitly reread from disk; no automatic refresh is assumed.
+
+### Integration assessment
+
+The persistence harness is the implementation baseline, not a newly designated governance authority. At inspection, local `main` was `fb2b4154a4471cc80985c58a29a93caa4d6509a2`; cached `origin/main` was `c2867beaca3c84086338d2232e979722c7fde739` (no fetch). Both have the existing terse/bounded-read root rule and this research record, but neither contains `RepositoryWorkspaceAgent.md`. The newer workspace-policy commit is `104cbbf`; harness/domain governance has additional changes beyond that commit. Copying the entire harness router or merging its branch would introduce unrelated dependencies.
+
+The proposed three root bullets and appended research section are independently portable: they require no workspace-guide or runtime changes. After approval, a small reviewed patch/hunk integration into the chosen `main` baseline is preferable to copying whole instruction files. Check surrounding root prose and research-append conflicts, then run that target's existing verification. Do not bring persistence implementation or supervisor-policy changes merely to obtain this guidance.
+
+Priority candidates, subject to their owners' review, are the active `feature/narration-vtt` branch (same committed root blob `66f9991` as this baseline), primary `feature/world-spine/unplaced-events-dock` (44 dirty paths; coordinate first), and persistence/import/proofread/visual-asset branches that inspect bundled projects or fixtures. Registered branches are candidates, not proof they all have active sessions. The seven older service/shell worktrees share another instruction hash; the sampled `feature/analysis-service` has a 24,402-byte LF root and no research record, so adaptation needs owner review rather than importing the full newer governance architecture. Preserve intentional differences and detached verification snapshots. No cross-worktree propagation was performed.
+
+### Reviewable scope and verification record
+
+Only `AGENTS.md` and this research record are intended tracked changes. The root adds three rules; prior benchmark history and domain/workspace instructions are preserved. Local measurement JSON under ignored `.tools/retrieval-audit-20261204/` records exact argument arrays, timings, comparisons and failed probes (`measurements.json`, `matrix.json`, `matrix-followup.json`, `categories.json`, `integration.json`). These are local evidence, not required runtime tooling or a new tracked measurement framework. Review with `git diff -- AGENTS.md docs/research/agent-refactor-context-audit.md`; broad control commands must be captured to counters rather than printed when replayed.
+
+Final persistent instruction sizes (bytes, not tokens):
+
+| Instruction file | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Root, normalised LF / Git content | 6,215 | 7,414 | +1,199 bytes, 157 whitespace-delimited words, 3 lines |
+| Root, on-disk CRLF | 6,265 | 7,467 | +1,202 bytes |
+| `RepositoryWorkspaceAgent.md` | 3,345 | 3,345 | 0 |
+| Other scoped guides | Unchanged | Unchanged | 0 |
+
+The root remains below 8 KiB. This is a small standing-context cost for universal discoverability; the research append is on-demand evidence, not a new mandatory preload. The preliminary local matrix captured a slightly earlier wording; this table records the final root wording.
+
+`git diff --check` passed. `npm run repo -- test --changed --base HEAD` produced `.tools/reports/20261204T080354-1830/report.json`: status `passed`, FAST, zero selected tests/syntax files, no FULL escalation, with reason `All changed files matched explicit documentation-only routing rules.` The supervisor omits documentation paths from its routed changed-file report; native Git remains the source-change authority. `npm run repo -- handoff --base HEAD --json` returned `ready`. This is documentation-routing verification, not a runtime-suite pass or behavioural-agent acceptance. Application behaviour is structurally unchanged; no browser acceptance is claimed.
+
+Final intended state: same branch and HEAD; exactly two unstaged tracked Markdown modifications, empty index and no untracked files. Measurement/supervisor evidence is ignored and local. No application/resource/test/supervisor/configuration changes, commits, merges, pushes, new worktrees or propagation were made. Permanent exclusions and integration await review. The residual risks are autonomous adoption, client-specific instruction refresh, future resource-path changes, and treating deliberately narrowed or truncated results as complete; the procedures above keep those limits explicit.
