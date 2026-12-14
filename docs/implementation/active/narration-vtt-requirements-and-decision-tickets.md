@@ -909,3 +909,8 @@ The author additionally requested access to the recordings folder and transcript
 ### MT-009 physical retest amendment — 4 December 2026
 
 The author reports the preceding three-stage wizard functions correctly. An unsaved project correctly prevented recording but exposed incomplete wizard criteria. The four-stage amendment adds Project first, retains microphone/model/refinement evidence, and aligns completion with operational readiness. The centred completion action and grey/green/red transport replace the contradictory completion presentation. These amendments require a new author physical acceptance pass; earlier successful input testing is not relabeled as acceptance of this revision.
+
+
+### Author acceptance — 14 December 2026
+
+The author reported "Test looks good" and requested a push for review after testing source `a7e230d1cd27ac97b349f4b4af9c3ba51da5ad4d` in interactive RUN `20261214T124040Z-vtt-wp03-author-first-use-9f533b2c`. This records acceptance of the amended four-stage guided setup and restored classical microphone button with its colour and wording behaviour. Earlier pending statements describe their historical checkpoints. This acceptance does not establish exhaustive room-noise, device, endurance or unrelated WP-04 acceptance. The acceptance commit changes documentation only; the RUN records the tested source and local working-tree provenance.
