@@ -170,7 +170,7 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
           return result;
         }
         if (!session.retainAudio) {
-          const result: SpeechFinalization = { kind: "text-only", resources: { ...session.resources }, text: { id: session.sessionId, projectId: session.projectId, sceneId: session.sceneId, captureEpoch: session.captureEpoch, sampleCount: session.sampleCount, events: session.journal.snapshot() }, message: session.failure || captureFailure || "" };
+          const result: SpeechFinalization = { kind: "text-only", resources: { ...session.resources }, text: { id: session.sessionId, projectId: session.projectId, sceneId: session.sceneId, captureEpoch: session.captureEpoch, sampleCount: session.sampleCount, events: session.journal.snapshot() }, message: session.failure ? `${session.failure} Unrecognized RAM-only speech cannot be recovered; no disk fallback was used.` : captureFailure || "" };
           session.journal.close(); session.lease.release(); current = null;
           return result;
         }

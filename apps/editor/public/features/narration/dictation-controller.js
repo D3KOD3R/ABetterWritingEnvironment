@@ -128,7 +128,7 @@ export function createDictationController({ state, persistence, mediaService, re
       : view.armed && !view.active ? "Starting microphone…" : view.armed ? (view.recording ? "Recording speech · microphone on" : `Listening · microphone on${view.finalizing ? " · previous segment saving" : ""}`)
       : view.busy ? "Microphone off · finalizing protected segments…"
       : live?.events.at(-1)?.reason === "speech-inactivity-300s" ? "Microphone off after five minutes without speech. Click Record to reactivate."
-      : completed?.message ? `Partial speech recovered: ${completed.message}` : completed?.kind === "text-only" ? "Manuscript saved · RAM-only audio released" : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
+      : completed?.message ? `Dictation incomplete: ${completed.message}` : completed?.kind === "text-only" ? "Manuscript saved · RAM-only audio released" : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
     if (!view.armed && !pipeline?.queueSegments && snapshot.resources.contextState === "closed") manuscript?.finish();
     const phase = JSON.stringify([view.armed, view.recording, view.finalizing, view.recovery, view.active, pipeline?.queueSegments, view.status]);
     // Ordinary controls have no frame telemetry. Replacing them on every sampled snapshot

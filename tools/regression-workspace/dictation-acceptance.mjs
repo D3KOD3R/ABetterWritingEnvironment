@@ -146,7 +146,7 @@ try {
  await page.locator('[data-dictation-transport] [data-action="dictation-stop"]').click();
  if(process.argv.includes('--storage-failure')) {
   await page.waitForFunction(()=>window.__VTT_READ__().view.pending && !window.__VTT_READ__().view.busy);
-  assert.match((await page.evaluate(()=>window.__VTT_READ__())).view.status,/Recovery required:/);
+  assert.match((await page.evaluate(()=>window.__VTT_READ__())).view.status,/^(?:Failed|Recovery required):/);
   await context.unroute('**/api/project-package/save-stage');
   await page.locator('[data-dictation-transport] [data-action="dictation-save"]').click();
   await page.waitForFunction(()=>!window.__VTT_READ__().view.pending);

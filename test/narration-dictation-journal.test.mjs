@@ -76,6 +76,7 @@ export async function runNarrationDictationJournalTest() {
   const noFallback=createDictationEngine({openAdapter:()=>({ready:Promise.resolve({runtime:'fixture'}),request:async()=>{throw new Error('recognizer failed');},close(){}}),encodeRecording:async()=>{throw new Error('forbidden fallback');}});
   const broken=await noFallback.start({projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release(){}}});
   assert.match((await noFallback.audio({...frame,...broken})).inferenceError,/cannot be recovered/);
-  assert.equal((await noFallback.stop(broken.sessionId)).kind,'text-only');
+  const incomplete=await noFallback.stop(broken.sessionId);
+  assert.equal(incomplete.kind,'text-only');assert.match(incomplete.message,/cannot be recovered/);
 
 }
