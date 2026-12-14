@@ -175,7 +175,10 @@ export function createDictationController({ state, persistence, mediaService, re
           silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, retentionPolicy: view.settings?.retentionPolicy || "ram-only",
           request, captureFactory: beginCapture, onLevel: level, log: trace, changed: observe,
           insert(events, meta) { view.events = events; manuscript?.apply(events, meta); },
-          saveText: meta => persistence.saveDictationText(meta.destination, originalRoot),
+          // Retained capture keeps its existing autosave/publication ordering: a failed
+          // text save must not prevent protected audio from reaching its package first.
+          saveText: (view.settings?.retentionPolicy || "ram-only") === "ram-only"
+            ? meta => persistence.saveDictationText(meta.destination, originalRoot) : undefined,
           async save(record, meta, kind) {
             if (kind === "text-only") await persistence.saveDictationText(meta.destination, originalRoot);
             else await persistence.saveDictationSession(record, originalRoot);

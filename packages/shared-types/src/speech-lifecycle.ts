@@ -2,6 +2,7 @@
 export interface SpeechDestination {
   projectId: string;
   sceneId: string;
+  anchorId?: number; // Session-only insertion anchor, frozen for each segment across caret moves.
   activeProjectRoot: string; // Runtime authority only; never serialized into a project record.
 }
 export interface SpeechSegmentBoundary {
