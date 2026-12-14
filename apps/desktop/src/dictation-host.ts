@@ -266,7 +266,10 @@ export const dictationHost = {
       pendingPublication = true;
       if (!packageContext || completion(stopped).projectId !== packageContext.projectId) throw new Error("Lost original project authority.");
       // File publication may be retried; inference is never rerun and the original package remains authority.
-      if (stopped.kind === "retained-audio") await storage.publish(packageContext.root, stopped);
+      if (stopped.kind === "retained-audio") {
+        stopped.resources.recordingPublicationCalls++;
+        await storage.publish(packageContext.root, stopped);
+      }
       // Acknowledgement releases ownership only; the browser must separately persist text.
       return stopped.kind === "text-only" ? stopped : { kind: "retained-audio", resources: stopped.resources, record: stopped.record, message: stopped.message };
     }

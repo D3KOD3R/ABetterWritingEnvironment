@@ -41,6 +41,7 @@ export interface SpeechTextCompletion {
 // Text-only completion has no asset reference and must never become a project audio record.
 export interface SpeechResourceMetrics {
   retainedPcmHighWaterBytes: number;
+  recordingPublicationCalls: number;
   encodingCalls: number;
   verificationCalls: number;
   encodingMs: number;

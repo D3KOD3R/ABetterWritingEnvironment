@@ -222,6 +222,7 @@ try {
  const segments=done.view.capture.router.completed;assert.equal(segments.length,2);
  for(const segment of segments) {
    assert.equal(segment.kind,ramOnly?'text-only':'retained-audio');
+   assert.equal(segment.resources.recordingPublicationCalls,ramOnly?0:1);
    assert.equal(segment.resources.encodingCalls,ramOnly?0:1);
    assert.equal(segment.resources.verificationCalls,ramOnly?0:1);
    assert.equal(segment.resources.retainedPcmHighWaterBytes,ramOnly?0:segment.sampleCount*2);
