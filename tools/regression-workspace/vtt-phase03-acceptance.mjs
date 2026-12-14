@@ -244,6 +244,16 @@ try {
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  await page.screenshot({path:path.join(evidence,'phase03-off-after.png'),fullPage:true});
  result.checkpoints.push('Native undo/redo and saved project reload preserve manuscript and retention preference without rearming');
+ await page.getByRole('button',{name:'File',exact:true}).click();await page.getByRole('button',{name:'Save As...',exact:true}).click();
+ await page.locator('[data-project-package-field="folderName"]').fill('WP05 Copy');
+ await page.getByRole('button',{name:'Save As',exact:true}).click();
+ await page.waitForFunction(()=>window.__VTT_READ__().path.endsWith('WP05 Copy'));
+ result.originalProject=result.project;result.project=(await page.evaluate(()=>window.__VTT_READ__())).path;
+ assert.equal((await page.evaluate(()=>window.__VTT_READ__())).text,done.text);
+ const copiedAudio=await readdir(path.join(result.project,'assets','audio')).catch(e=>{if(e.code==='ENOENT')return [];throw e;});
+ assert.equal(copiedAudio.length,ramOnly?0:2);
+ for(const record of done.speech?.sessions || []) assert.deepEqual(await readFile(path.join(result.project,record.recording.projectRelativePath)),await readFile(path.join(result.originalProject,record.recording.projectRelativePath)));
+ result.checkpoints.push('Save As preserves manuscript and materializes retained assets; RAM-only copy has no audio files');
  // Cold restart uses a fresh attributed RUN and the same disposable settings/browser state.
  const firstManifest=prepared.manifestPath, coldStorage=await context.storageState(), port=new URL(run.baseUrl).port;
  await browser.close();browser=null;await run.stop();run=null;

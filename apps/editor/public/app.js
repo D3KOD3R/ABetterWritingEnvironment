@@ -1454,7 +1454,9 @@ const projectPersistenceService = createProjectPersistenceService({
   },
   beforeProjectTransition: () => dictationController.stop(),
   prepareProjectSnapshotForSave: async ({ reason }) => {
-    if (reason !== "dictation-session" && reason !== "autosave" && dictationController.isActive()) await dictationController.stop();
+    // Speech-owned saves run inside the capture router. Stopping here would wait on
+    // that same save and deadlock RAM-only final delivery; external saves still drain capture.
+    if (!["dictation-session", "dictation-text", "autosave"].includes(reason) && dictationController.isActive()) await dictationController.stop();
     logWritingTargetDebugEvent("info", "project.save", "Saving current project snapshot.", {
       reason: reason ?? "save-project",
       projectId: state.activeProjectId ?? state.workspace?.project?.id ?? "",
