@@ -37,7 +37,7 @@ export function createDictationTextSession({ read, insert, offset }) {
         if (addition) {
           const next = expected.slice(0, cursor) + addition + expected.slice(cursor);
           insert(cursor, addition);
-          if (read() !== next) throw new Error("Manuscript insertion was not accepted. Retained audio and transcript remain available.");
+          if (read() !== next) throw new Error("Manuscript insertion was not accepted. Final transcript remains pending; audio recovery depends on the selected retention policy.");
           expected = next;
           // Right affinity for later anchors prevents delayed earlier speech overwriting or
           // reversing a newer destination. At equal offsets creation order breaks the tie.
@@ -55,7 +55,7 @@ export function createDictationManuscript({ state, getText, beforeInput }) {
   let surface, session, identity, overlay, bookmark, projection, relocateAudio, reportError, bodyMinHeight, pointerStart;
   const current = () => document.querySelector('textarea[data-edit-field="editor-text"]');
   function validateIdentity() {
-    if (state.workspace?.project?.id !== identity.projectId || state.selectedSceneId !== identity.sceneId || state.projectFilePath !== identity.root || surface !== current()) throw new Error("Dictation destination changed. Original audio and transcript are protected.");
+    if (state.workspace?.project?.id !== identity.projectId || state.selectedSceneId !== identity.sceneId || state.projectFilePath !== identity.root || surface !== current()) throw new Error("Dictation destination changed. Original final transcript remains pending; audio recovery depends on the selected retention policy.");
   }
   function selectDestination(result) {
     // Native insertion can move selection to an older anchor; restore only the active

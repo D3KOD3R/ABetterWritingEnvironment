@@ -1,3 +1,5 @@
+import type { SpeechFinalization } from "../../../packages/shared-types/src/speech-lifecycle.ts";
+import { speechRetentionPolicy, retainsSpeechAudio } from "../../../packages/shared-types/src/speech-retention.js";
 import { selectFirstInstalledLive } from "../../../services/local-ai/speech-model-selection.ts";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -23,7 +25,7 @@ async function runtimeChoice() {
   return { python: python || "python", privateCodec: Boolean(python) };
 }
 let starting = false, pendingPublication = false;
-let owner: { ownerId: string; captureEpoch: string; projectId: string; sceneId: string; root: string; kind: string } | null = null;
+let owner: { ownerId: string; captureEpoch: string; projectId: string; sceneId: string; root: string; kind: string; retentionPolicy: string } | null = null;
 let lastDisarmed = "";
 let cachedProbe: any = null, probeKey = "", probeTime = 0;
 const locked = () => Boolean(owner) || starting || engine.isActive() || pendingPublication || runtimes.isBusy() || relocation.isBusy();
@@ -32,14 +34,14 @@ setSpeechSettingsLock(patch => locked() || Boolean(patch.modelRoot && store?.isB
 async function readiness(models: ReturnType<typeof createSpeechModelStore>) {
   if (runtimes.isBusy() || relocation.isBusy()) return { runtime: { ready: false, message: "Wait for the setup operation to finish." }, model: { ready: false, message: "Model checks resume after setup." } };
   const settings = createDesktopSettingsSnapshot();
-  const key = `${settings.modelRoot}/${settings.speech?.liveModelId}`;
+  const key = `${settings.modelRoot}/${settings.speech?.liveModelId}/${settings.speech?.retentionPolicy}`;
   if (!cachedProbe || key !== probeKey || (!locked() && Date.now() - probeTime > 15000)) {
     probeKey = key; probeTime = Date.now();
     cachedProbe = (async () => {
       let choice;
       try { choice = await runtimeChoice(); }
       catch (error) { return { runtime: { ready: false, message: (error as Error).message }, model: { ready: false } }; }
-      const runtime = await probeDictationRuntime(choice.python, choice.privateCodec);
+      const runtime = await probeDictationRuntime(choice.python, choice.privateCodec, retainsSpeechAudio(settings.speech?.retentionPolicy));
       let model = { ready: false, message: "Select an installed Live Dictation model." };
       if (settings.speech?.liveModelId && runtime.ready) {
         let lease;
@@ -58,7 +60,8 @@ async function readiness(models: ReturnType<typeof createSpeechModelStore>) {
 let store: ReturnType<typeof createSpeechModelStore> | null = null;
 let storeRoot = "";
 let packageContext: { root: string; projectId: string } | null = null;
-let stopped: any = null;
+let stopped: SpeechFinalization | null = null;
+const completion = (result: SpeechFinalization) => result.kind === "text-only" ? result.text : result.record;
 let startedSegment: { ownerId: string; segmentId: string; result: any } | null = null;
 function getStore() {
   const root = process.env.ABE_DICTATION_TEST_MODEL_ROOT || createDesktopSettingsSnapshot().modelRoot;
@@ -74,16 +77,18 @@ export const dictationHost = {
     const models = getStore();
     if (action === "arm") {
       if (locked()) throw new Error("Another microphone workflow or recovery owns speech resources.");
+      const retentionPolicy = speechRetentionPolicy(createDesktopSettingsSnapshot().speech?.retentionPolicy);
+      if (body.retentionPolicy !== undefined && body.retentionPolicy !== retentionPolicy) throw new Error("Retention policy changed; refresh settings before arming.");
       starting = true;
       try {
         if (body.kind !== "input-test") {
           await storage.validatePackage(body.activeProjectRoot, body.projectId);
           if (!body.sceneId) throw new Error("Select a manuscript scene before arming.");
           const ready = await readiness(models);
-          if (!ready.model.ready || !ready.runtime.recordingReady) throw new Error("Verify the selected model and recording runtime first.");
+          if (!ready.model.ready || !ready.runtime.ready || (retainsSpeechAudio(retentionPolicy) && !ready.runtime.recordingReady)) throw new Error("Verify the selected model and recording runtime first.");
         }
-        owner = { ownerId: randomUUID(), captureEpoch: randomUUID(), projectId: body.projectId, sceneId: body.sceneId, root: body.activeProjectRoot, kind: body.kind };
-        return { ownerId: owner.ownerId, captureEpoch: owner.captureEpoch };
+        owner = { ownerId: randomUUID(), captureEpoch: randomUUID(), projectId: body.projectId, sceneId: body.sceneId, root: body.activeProjectRoot, kind: body.kind, retentionPolicy };
+        return { ownerId: owner.ownerId, captureEpoch: owner.captureEpoch, retentionPolicy };
       } finally { starting = false; }
     }
     if (action === "disarm") {
@@ -153,7 +158,7 @@ export const dictationHost = {
       return { models: await models.snapshot(), ...capability, locked: locked(), modelRoot: storeRoot, settings: createDesktopSettingsSnapshot().speech ?? {}, runtimeInstall: runtimes.snapshot(), storageCopy: relocation.snapshot() };
     }
     if (action === "acknowledge") {
-      if (!stopped || stopped.record.id !== body.sessionId) throw new Error("Unknown saved session.");
+      if (!stopped || completion(stopped).id !== body.sessionId) throw new Error("Unknown saved session.");
       pendingPublication = false; return {};
     }
     if (["settings", "install", "retry", "remove", "storage-plan"].includes(action) && locked()) throw new Error("Stop and finalize recording before changing microphone or models.");
@@ -188,6 +193,7 @@ export const dictationHost = {
         }
         speech[key] = String(body[key] || "");
       }
+      if ("retentionPolicy" in body) speech.retentionPolicy = speechRetentionPolicy(body.retentionPolicy);
       if (typeof body.deviceId === "string") speech.deviceId = body.deviceId.slice(0, 512);
       if (Number.isInteger(body.channel) && body.channel >= 0 && body.channel < 32) speech.channel = body.channel;
       if ("microphoneValidation" in body) {
@@ -222,6 +228,8 @@ export const dictationHost = {
     }
     if (action === "start") {
       const owned = owner && body.ownerId === owner.ownerId && owner.kind === "dictation" && body.projectId === owner.projectId && body.sceneId === owner.sceneId && body.activeProjectRoot === owner.root;
+      const retentionPolicy = speechRetentionPolicy(owned ? owner!.retentionPolicy : createDesktopSettingsSnapshot().speech?.retentionPolicy);
+      if (body.retentionPolicy !== undefined && body.retentionPolicy !== retentionPolicy || body.saveRecording !== undefined && body.saveRecording !== retainsSpeechAudio(retentionPolicy)) throw new Error("Capture retention is fixed by speech settings until recovery and finalization finish.");
       // A response lost after model startup must not create a second session or make accepted PCM unrecoverable.
       if (owned && engine.isActive() && body.segmentId && startedSegment?.ownerId === body.ownerId && startedSegment.segmentId === body.segmentId) return startedSegment.result;
       if (locked() && (!owned || starting || engine.isActive() || pendingPublication || runtimes.isBusy() || relocation.isBusy())) throw new Error("Dictation already active or awaiting verified save.");
@@ -230,13 +238,13 @@ export const dictationHost = {
         if (!body.projectId || !body.sceneId) throw new Error("A saved project and scene are required.");
       await storage.validatePackage(body.activeProjectRoot, body.projectId);
       const choice = await runtimeChoice();
-      const capability = await probeDictationRuntime(choice.python, choice.privateCodec);
-      if (!capability.ready || !capability.recordingReady) throw new Error(capability.message || capability.recordingMessage || "Install the speech runtime and FLAC encoder before recording.");
+      const capability = await probeDictationRuntime(choice.python, choice.privateCodec, retainsSpeechAudio(retentionPolicy));
+      if (!capability.ready || (retainsSpeechAudio(retentionPolicy) && !capability.recordingReady)) throw new Error(capability.message || capability.recordingMessage || "Install the speech runtime and FLAC encoder before recording.");
       const id = createDesktopSettingsSnapshot().speech?.liveModelId;
       if (!id) throw new Error("Select a Live Dictation model first.");
       const lease = await models.acquire(id);
       if (!lease.model.roles.includes("live")) { lease.release(); throw new Error("Selected model is not a live recognizer."); }
-      const result = await engine.start({ projectId: body.projectId, sceneId: body.sceneId, captureEpoch: owned ? owner!.captureEpoch : undefined, saveRecording: body.saveRecording === true, lease, ...choice });
+      const result = await engine.start({ projectId: body.projectId, sceneId: body.sceneId, captureEpoch: owned ? owner!.captureEpoch : undefined, retentionPolicy, lease, ...choice });
       packageContext = { root: body.activeProjectRoot, projectId: body.projectId }; stopped = null;
       startedSegment = owned && body.segmentId ? { ownerId: body.ownerId, segmentId: body.segmentId, result } : null;
       return result;
@@ -245,12 +253,17 @@ export const dictationHost = {
     if (action === "audio") return engine.audio(body);
     if (action === "stop") {
       if (engine.isPreview()) throw new Error("Finish the imported audio preview first.");
-      if (!stopped || stopped.record.id !== body.sessionId) stopped = await engine.stop(body.sessionId, typeof body.errorMessage === "string" ? body.errorMessage.slice(0, 500) : "");
+      if (!stopped || completion(stopped).id !== body.sessionId) {
+        const result = await engine.stop(body.sessionId, typeof body.errorMessage === "string" ? body.errorMessage.slice(0, 500) : "");
+        if (result.kind === "preview") throw new Error("Imported previews cannot finalize capture.");
+        stopped = result;
+      }
       pendingPublication = true;
-      if (!packageContext || stopped.record.projectId !== packageContext.projectId) throw new Error("Lost original project authority.");
+      if (!packageContext || completion(stopped).projectId !== packageContext.projectId) throw new Error("Lost original project authority.");
       // File publication may be retried; inference is never rerun and the original package remains authority.
-      await storage.publish(packageContext.root, stopped);
-      return { record: stopped.record, message: stopped.message };
+      if (stopped.kind === "retained-audio") await storage.publish(packageContext.root, stopped);
+      // Acknowledgement releases ownership only; the browser must separately persist text.
+      return stopped.kind === "text-only" ? stopped : { kind: "retained-audio", resources: stopped.resources, record: stopped.record, message: stopped.message };
     }
     throw new Error("Unknown Dictation operation.");
   },

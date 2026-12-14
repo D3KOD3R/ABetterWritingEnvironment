@@ -10,7 +10,7 @@ import { startDictationCapture } from "../../adapters/dictation-capture.js";
 import { renderDictationPanel, renderDictationModels, renderDictationSettings, renderSetup, renderDictationTransport, dictationSetup } from "./dictation-panel.js";
 
 export function createDictationController({ state, persistence, mediaService, render, isFollowActive, request = requestDictation, beginCapture = startDictationCapture, inputFactory = createDictationInputs, log, manuscript, listeningFactory = startListeningSession, vadFactory = createLocalVad }) {
-  const view = state.dictationView = { status: "Stopped", events: [], models: [], devices: [], deviceId: "", channel: 0, saveRecording: false, active: false, busy: false, sampleCount: 0, pending: null };
+  const view = state.dictationView = { status: "Stopped", events: [], models: [], devices: [], deviceId: "", channel: 0, active: false, busy: false, sampleCount: 0, pending: null };
   let cancelStart = false, captureFailure = "", starting, listening, testOwner;
   let capture, stopping, originalRoot, poll, playbackUrl, lastPhase = "";
   let importOperation, importAbort;
@@ -128,7 +128,7 @@ export function createDictationController({ state, persistence, mediaService, re
       : view.armed && !view.active ? "Starting microphone…" : view.armed ? (view.recording ? "Recording speech · microphone on" : `Listening · microphone on${view.finalizing ? " · previous segment saving" : ""}`)
       : view.busy ? "Microphone off · finalizing protected segments…"
       : live?.events.at(-1)?.reason === "speech-inactivity-300s" ? "Microphone off after five minutes without speech. Click Record to reactivate."
-      : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
+      : completed?.message ? `Partial speech recovered: ${completed.message}` : completed?.kind === "text-only" ? "Manuscript saved · RAM-only audio released" : completed ? `Saved and verified: ${(completed.sampleCount / 16000).toFixed(2)} s · ${completed.recording.bytes.toLocaleString()} bytes FLAC` : "Microphone off · no speech recording created";
     if (!view.armed && !pipeline?.queueSegments && snapshot.resources.contextState === "closed") manuscript?.finish();
     const phase = JSON.stringify([view.armed, view.recording, view.finalizing, view.recovery, view.active, pipeline?.queueSegments, view.status]);
     // Ordinary controls have no frame telemetry. Replacing them on every sampled snapshot
@@ -172,10 +172,15 @@ export function createDictationController({ state, persistence, mediaService, re
         view.active = !captureFailure; if (!captureFailure) view.status = "Testing input · microphone on · no recording";
       } else {
         listening = await listeningFactory({ destination: { projectId: projectId(), sceneId: state.selectedSceneId, activeProjectRoot: originalRoot, anchorId: 0 },
-          silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, saveRecording: view.saveRecording,
+          silenceSeconds: view.settings?.silenceSeconds || 5, deviceId: view.deviceId, channel: view.channel, retentionPolicy: view.settings?.retentionPolicy || "ram-only",
           request, captureFactory: beginCapture, onLevel: level, log: trace, changed: observe,
           insert(events, meta) { view.events = events; manuscript?.apply(events, meta); },
-          async save(record) { await persistence.saveDictationSession(record, originalRoot); trace("dictation.session.saved", { sampleCount: record.sampleCount, bytes: record.recording.bytes }); },
+          saveText: meta => persistence.saveDictationText(meta.destination, originalRoot),
+          async save(record, meta, kind) {
+            if (kind === "text-only") await persistence.saveDictationText(meta.destination, originalRoot);
+            else await persistence.saveDictationSession(record, originalRoot);
+            trace("dictation.session.saved", { kind, sampleCount: record.sampleCount, bytes: record.recording?.bytes || 0 });
+          },
         });
       }
       if (!captureFailure) inputs.captureGranted?.();
@@ -317,8 +322,7 @@ export function createDictationController({ state, persistence, mediaService, re
       })();
       panel(); await importOperation; return;
     }
-    if (key === "saveRecording") { view.saveRecording = target.checked; return; }
-    if (!["deviceId", "channel", "silenceSeconds"].includes(key)) return;
+    if (!["deviceId", "channel", "silenceSeconds", "retentionPolicy"].includes(key)) return;
     view.settingBusy = true;
     try {
       const value = key === "channel" ? Number(target.value) - 1 : key === "silenceSeconds" ? Number(target.value) : target.value;

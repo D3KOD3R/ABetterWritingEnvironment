@@ -3064,6 +3064,19 @@ export function createProjectPersistenceService({
     await autosaveController.drain();
   }
 
+  async function saveDictationText(destination, expectedRoot) {
+    const valid = () => state.workspace?.project?.id === destination.projectId
+      && state.projectFilePath === expectedRoot && state.projectFileStorageMode === "desktop-package";
+    if (!valid()) throw new Error("Dictation text belongs to the original project. Restore that destination before retrying.");
+    // Native final insertions already enter canonical history/autosave. Drain that existing
+    // writer before requesting verified persistence; no speech record or parallel journal.
+    await drainProjectAutosave();
+    if (!valid()) throw new Error("Project changed during dictation text save.");
+    const saved = await saveProjectSnapshot({ reason: "dictation-text" });
+    if (!saved?.projectFilePersisted || !valid()) throw new Error("Dictation text is not durably saved. Retry Save; RAM-only audio cannot be recovered after a crash.");
+    // This is intentionally not an audio-deletion receipt: no recording/event/revision linkage.
+  }
+
   async function saveDictationSession(record, expectedRoot) {
     const normalized = normalizeDictationRecord(record);
     const projectId = state.workspace?.project?.id;
@@ -3121,6 +3134,7 @@ export function createProjectPersistenceService({
     restoreLastOpenedProject,
     saveProjectSnapshot,
     saveDictationSession,
+    saveDictationText,
     saveProjectSnapshotAs,
     saveProjectSnapshotAsPackage,
     saveProjectSnapshotToBrowserHandle,

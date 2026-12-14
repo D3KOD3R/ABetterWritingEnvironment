@@ -78,4 +78,26 @@ export async function runNarrationListeningRecoveryTest() {
   assert.equal(relocation.snapshot().router.processedSamples,5120);
   assert.throws(()=>relocation.relocate({}),/stopping|recovery/);
 
+  // Text-only retry stages must not demand an asset, duplicate insertion, or clear a
+  // failed save merely because the host accepted a frame/finalization/acknowledgement.
+  let sends=0, finals=0, acks=0, durable=0, inserts=0, saveFails=true, finishLost=true, ackLost=true;
+  const committed=new Set();
+  const finalEvent={sessionId:'ram',utteranceId:'one',status:'final',text:'words'};
+  const ram=createSegmentRouter({open:async()=>({sessionId:'ram'}),send:async()=>{sends++;return {events:[finalEvent]};},
+    insert(events,meta){assert.equal(meta.destination.anchorId,4);for(const e of events)if(!committed.has(e.utteranceId)){committed.add(e.utteranceId);inserts++;}},
+    saveText:async()=>{if(saveFails)throw new Error('text save failed');durable++;},
+    finalize:async()=>{finals++;if(finishLost){finishLost=false;throw new Error('lost final response');}return {kind:'text-only',text:{id:'ram',events:[finalEvent],sampleCount:4000}};},
+    save:async(record,meta,kind)=>{assert.equal(kind,'text-only');assert.equal(record.recording,undefined);},
+    acknowledge:async()=>{acks++;if(ackLost){ackLost=false;throw new Error('lost ack response');}},
+  });
+  const meta={id:'ram',startSample:0,sourceStartSample:0,destination:{anchorId:4}};
+  ram.accept({type:'segment-start',segment:meta});ram.accept({type:'audio',segmentId:'ram',frame:frame(0,4000)});
+  await flush();assert.match(ram.snapshot().error,/text save failed/);assert.equal(finals,0,'completed manuscript transactions save before audio segmentation');
+  ram.accept({type:'segment-close',segment:meta});saveFails=false;
+  await assert.rejects(ram.retry(),/lost final response/);
+  await assert.rejects(ram.retry(),/lost ack response/);
+  await ram.retry();await ram.drain();
+  assert.equal(sends,1);assert.equal(inserts,1);assert.equal(durable,1);assert.equal(finals,2);assert.equal(acks,2);
+  assert.equal(ram.snapshot().completed[0].kind,'text-only');assert.equal(ram.snapshot().queuedSamples,0);
+
 }

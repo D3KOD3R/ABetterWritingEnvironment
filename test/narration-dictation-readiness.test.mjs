@@ -6,11 +6,13 @@ import { setSpeechSettingsLock, updateDesktopSettingsSnapshot } from "../apps/de
 export async function runNarrationDictationReadinessTest() {
   await assert.rejects(dictationHost.handle("install", { modelId: "moonshine_tiny_streaming_en", consent: false }, {}), /explicitly approve/);
   await assert.rejects(dictationHost.handle("runtime-install", { consent: false }, {}), /explicitly approve/);
-  const view = { model: { ready: true }, runtime: { ready: true, recordingReady: true }, settings: { liveModelId: "live", setupComplete: true }, permission: "granted", devices: [{ deviceId: "mic" }], deviceId: "mic", channel: 0, channels: 2 };
+  const view = { model: { ready: true }, runtime: { ready: true, recordingReady: true }, settings: { liveModelId: "live", setupComplete: true, retentionPolicy: "manual-deletion" }, permission: "granted", devices: [{ deviceId: "mic" }], deviceId: "mic", channel: 0, channels: 2 };
   const context = { saved: true, scene: "scene" };
   assert.equal(dictationReadiness(view, context).ready, true);
   for (const patch of [{ model: { ready: false } }, { runtime: { ready: true, recordingReady: false } }, { permission: "denied" }, { deviceId: "missing" }, { channel: 2 }, { active: true }, { pending: {} }, { locked: true }]) assert.equal(dictationReadiness({ ...view, ...patch }, context).ready, false);
   for (const patch of [{ saved: false }, { scene: "" }, { follow: true }]) assert.equal(dictationReadiness(view, { ...context, ...patch }).ready, false);
+  assert.equal(dictationReadiness({ ...view, settings: { liveModelId: "live" }, runtime: { ready: true, recordingReady: false } }, context).ready, true, "unset policy defaults to encoder-free RAM-only");
+  assert.match(renderDictationSettings({ settings: { retentionPolicy: "ram-only" }, runtime: {ready: true} }), /Not required for RAM-only/);
   // Setup completion is intentionally not an authority for current readiness.
   assert.equal(dictationReadiness({ settings: { setupComplete: true } }, context).ready, false);
   const html = renderDictationModels({ models: [] }, true);

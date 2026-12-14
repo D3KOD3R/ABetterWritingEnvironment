@@ -26,7 +26,7 @@ export async function runNarrationDictationJournalTest() {
     encodeRecording: async () => { if (failEncoding) throw new Error("storage encoder failed"); return Buffer.from("fLaC fixture"); },
     verifyRecording: async () => {},
   });
-  const session = await engine.start({ projectId: "project", sceneId: "scene", lease: { path: "fixture", model: { id: "fixture", revision: "pinned" }, release: () => released++ } });
+  const session = await engine.start({ retentionPolicy: "until-durable-save", projectId: "project", sceneId: "scene", lease: { path: "fixture", model: { id: "fixture", revision: "pinned" }, release: () => released++ } });
   const frame = { ...session, sequence: 0, sampleRate: 16000, startSample: 0, endSample: 4000, sourceSampleRate: 48000, sourceStartSample: 0, sourceEndSample: 12000, pcm16Base64: Buffer.alloc(8000).toString("base64") };
   await assert.rejects(engine.audio({ ...frame, sequence: 1 }), /Discontinuous/);
   await assert.rejects(engine.audio({ ...frame, captureEpoch: "stale" }), /Stale/);
@@ -47,7 +47,7 @@ export async function runNarrationDictationJournalTest() {
   const failing=createDictationEngine({openAdapter:()=>({ready:Promise.resolve({runtime:'fixture',nativeVersion:1}),request:async()=>{providerCalls++;throw new Error('inference unavailable');},close(){}}),
     encodeRecording:async pcm=>{retainedBytes=pcm.length;return Buffer.from('fLaC fixture');},verifyRecording:async()=>{},
   });
-  const failedSession=await failing.start({projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release:()=>{failedLeaseReleased++;}}});
+  const failedSession=await failing.start({retentionPolicy:'until-durable-save',projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release:()=>{failedLeaseReleased++;}}});
   const first={...frame,...failedSession};
   assert.match((await failing.audio(first)).inferenceError,/inference unavailable/);
   assert.equal((await failing.audio(first)).sampleCount,4000);
@@ -55,4 +55,27 @@ export async function runNarrationDictationJournalTest() {
   const failed=await failing.stop(failedSession.sessionId);
   assert.equal(providerCalls,1,'drain protected PCM after inference failure without retrying the failed provider');
   assert.equal(retainedBytes,16000);assert.equal(failed.record.sampleCount,8000);assert.equal(failed.record.status,'failed');assert.equal(failedLeaseReleased,1);
+  let ramCalls=0, ramStops=0, ramReleased=0;
+  const ram=createDictationEngine({
+    openAdapter:()=>({ready:Promise.resolve({runtime:'fixture',nativeVersion:1}),request:async message=>{
+      if(message.type==='stop') { ramStops++; return {events:[{utteranceId:'final',revision:1,status:'final',text:'saved words',startSample:0,endSample:16000,timestampSource:'engine',timestampGranularity:'utterance'}]}; }
+      ramCalls++; return {events:[]};
+    },close(){}}),
+    encodeRecording:async()=>{throw new Error('RAM-only may not encode');},verifyRecording:async()=>{throw new Error('RAM-only may not verify audio');},
+  });
+  const ramSession=await ram.start({projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release:()=>ramReleased++}});
+  for(let i=0;i<240;i++) {
+    const next={...ramSession,sequence:i,sampleRate:16000,startSample:i*16000,endSample:(i+1)*16000,sourceSampleRate:16000,sourceStartSample:i*16000,sourceEndSample:(i+1)*16000,pcm16Base64:Buffer.alloc(32000).toString('base64')};
+    await ram.audio(next); await ram.audio(next);
+    assert.equal(ram.bufferSnapshot().retainedPcmBytes,0,'accepted PCM never accumulates for a recording');
+  }
+  const textOnly=await ram.stop(ramSession.sessionId);
+  assert.equal(textOnly.kind,'text-only');assert.equal(textOnly.record,undefined);assert.equal(textOnly.contentBase64,undefined);
+  assert.equal(textOnly.text.captureEpoch,ramSession.captureEpoch);assert.equal(textOnly.text.events[0].text,'saved words');
+  assert.equal(ramCalls,240);assert.equal(ramStops,1);assert.equal(ramReleased,1);
+  const noFallback=createDictationEngine({openAdapter:()=>({ready:Promise.resolve({runtime:'fixture'}),request:async()=>{throw new Error('recognizer failed');},close(){}}),encodeRecording:async()=>{throw new Error('forbidden fallback');}});
+  const broken=await noFallback.start({projectId:'project',sceneId:'scene',lease:{path:'fixture',model:{id:'fixture',revision:'pinned'},release(){}}});
+  assert.match((await noFallback.audio({...frame,...broken})).inferenceError,/cannot be recovered/);
+  assert.equal((await noFallback.stop(broken.sessionId)).kind,'text-only');
+
 }

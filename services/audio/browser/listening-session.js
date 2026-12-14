@@ -3,12 +3,13 @@ import { createSegmentRouter } from "./segment-router.js";
 import { createLocalVad } from "./webrtc-vad.js";
 
 // One production coordinator. UI/workbench only observe it; providers receive rebased segment audio.
-export async function startListeningSession({ destination, silenceSeconds = 5, deviceId, channel, saveRecording, request, captureFactory, save, insert, changed = () => {}, log = () => {}, onLevel = () => {}, vadFactory = createLocalVad, now = () => performance.now(), timers = globalThis }) {
+export async function startListeningSession({ destination, silenceSeconds = 5, deviceId, channel, retentionPolicy = "ram-only", request, captureFactory, save, saveText, insert, changed = () => {}, log = () => {}, onLevel = () => {}, vadFactory = createLocalVad, now = () => performance.now(), timers = globalThis }) {
   let lifecycle, router, capture, captureReady, vad, owner, interval, releasing, draining, error = "", resources = {}, releasedAt = null, releaseRequestedAt = null;
   let finished = false, source = "production observation", transportMs = 0, transportCalls = 0;
   const textTiming = { firstVisibleAt: null, firstFinalAt: null, lastFinalAt: null };
+  let engineResources;
   let textSegment = ""; const observedFinals = new Set();
-  const snapshot = () => ({ source, lifecycle: lifecycle?.snapshot(), router: router?.snapshot(), resources: capture?.resources?.() || resources, vad: vad?.snapshot(), error, releaseRequestedAt, releasedAt, releaseLatencyMs: releasedAt === null ? null : releasedAt - releaseRequestedAt, transportMs, transportCalls, textTiming: { ...textTiming }, memoryMeasurement: "PCM ring/queue and WASM allocation; process RAM unavailable here" });
+  const snapshot = () => ({ source, engineResources, lifecycle: lifecycle?.snapshot(), router: router?.snapshot(), resources: capture?.resources?.() || resources, vad: vad?.snapshot(), error, releaseRequestedAt, releasedAt, releaseLatencyMs: releasedAt === null ? null : releasedAt - releaseRequestedAt, transportMs, transportCalls, textTiming: { ...textTiming }, memoryMeasurement: "PCM ring/queue and WASM allocation; process RAM unavailable here" });
   let observedAt = -Infinity;
   // Copy bounded traces only at observer cadence, never for every PCM frame.
   const update = (force = false) => { const time = now(); if (force === true || time - observedAt >= 100) { observedAt = time; changed(snapshot()); } };
@@ -41,14 +42,14 @@ export async function startListeningSession({ destination, silenceSeconds = 5, d
   }
   try {
     vad = await vadFactory();
-    owner = await request("arm", { ...destination, kind: "dictation" });
+    owner = await request("arm", { ...destination, kind: "dictation", retentionPolicy });
     router = createSegmentRouter({
-      open: meta => request("start", { ...destination, ownerId: owner.ownerId, segmentId: meta.id, saveRecording }),
+      open: meta => request("start", { ...destination, ownerId: owner.ownerId, segmentId: meta.id, retentionPolicy: owner.retentionPolicy || retentionPolicy }),
       async send(session, frame) {
         let binary = ""; for (const byte of new Uint8Array(frame.pcm.buffer, frame.pcm.byteOffset, frame.pcm.byteLength)) binary += String.fromCharCode(byte);
         const start = now();
         const result = await request("audio", { ...frame, pcm: undefined, ...session, sampleRate: 16000, pcm16Base64: btoa(binary) });
-        transportMs += now() - start; transportCalls++; return result;
+        transportMs += now() - start; transportCalls++; engineResources = result.resources; return result;
       },
       finalize: session => request("stop", { sessionId: session.sessionId, errorMessage: error }),
       insert(events, meta) {
@@ -58,7 +59,7 @@ export async function startListeningSession({ destination, silenceSeconds = 5, d
         for (const event of events || []) if (event.status === "final" && event.text && !observedFinals.has(event.utteranceId)) {
           observedFinals.add(event.utteranceId); textTiming.firstFinalAt ??= now(); textTiming.lastFinalAt = now();
         }
-      }, save,
+      }, save, saveText,
       acknowledge: record => request("acknowledge", { sessionId: record.id }),
       changed: update, failed: fault,
     });

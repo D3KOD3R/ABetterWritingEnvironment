@@ -1,11 +1,13 @@
 // Dictation owns this provider process and bounded PCM queue; Follow never shares its session.
+import { speechRetentionPolicy, retainsSpeechAudio } from "../../../packages/shared-types/src/speech-retention.js";
+import type { SpeechFinalization, SpeechPreviewCompletion } from "../../../packages/shared-types/src/speech-lifecycle.ts";
 import { spawn } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { privateFlacCodec } from "./dictation-codec.ts";
 import { createDictationJournal } from "./dictation-journal.ts";
-import type { SpeechCaptureFrame, SpeechRecognitionEvent } from "../../../packages/shared-types/src/speech-events.ts";
+import type { SpeechCaptureFrame, SpeechRecognitionEvent, DictationSessionRecord } from "../../../packages/shared-types/src/speech-events.ts";
 
 const adapter = fileURLToPath(new URL("../sidecars/moonshine_dictation.py", import.meta.url));
 export const DICTATION_MAX_SAMPLES = 16000 * 240;
@@ -47,10 +49,11 @@ export async function probeDictationModel(path: string, python = "python") {
   finally { rpc.close(); }
 }
 
-export async function probeDictationRuntime(python = "python", privateCodec = false) {
+export async function probeDictationRuntime(python = "python", privateCodec = false, requireRecording = true) {
   const rpc = startAdapter(python, ["--probe"]);
   try {
     const runtime = await rpc.ready;
+    if (!requireRecording) return { ...runtime, recordingReady: false, recordingMessage: "Not checked: RAM-only dictation needs no encoder." };
     try {
       const samples = Buffer.alloc(320);
       const codec = privateCodec ? privateFlacCodec(python) : { encode: encodeFlac, verify: verifyFlac };
@@ -96,14 +99,16 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
   return {
     isActive: () => starting || Boolean(current),
     isPreview: () => Boolean(current?.previewOnly),
-    async start({ projectId, sceneId, captureEpoch, lease, python = "python", privateCodec = false, previewOnly = false, saveRecording = false }: any) {
+    bufferSnapshot: () => ({ retainedPcmBytes: current?.pcm.reduce((n: number, b: Buffer) => n + b.length, 0) || 0 }),
+    async start({ projectId, sceneId, captureEpoch, lease, python = "python", privateCodec = false, previewOnly = false, saveRecording, retentionPolicy = saveRecording === true ? "manual-deletion" : "ram-only" }: any) {
       if (starting || current) { lease.release(); throw new Error("Dictation already owns capture."); }
+      try { retentionPolicy = speechRetentionPolicy(retentionPolicy); } catch (error) { lease.release(); throw error; }
       starting = true;
       const rpc = openAdapter(python, [lease.path]);
       try {
         const ready = await rpc.ready;
         const identity = { sessionId: randomUUID(), projectId, sceneId, captureEpoch: captureEpoch || randomUUID() };
-        current = { ...identity, rpc, lease, previewOnly, codec: privateCodec ? privateFlacCodec(python) : { encode: encodeRecording, verify: verifyRecording }, runtimeVersion: `${ready.runtime}/native-${ready.nativeVersion}`, startedAt: new Date().toISOString(), saveRecording, sequence: 0, sampleCount: 0, sourceEnd: 0, sourceSampleRate: null, busy: false, pcm: [], journal: createDictationJournal(identity), failure: null };
+        current = { ...identity, rpc, lease, previewOnly, retentionPolicy, retainAudio: !previewOnly && retainsSpeechAudio(retentionPolicy), codec: privateCodec ? privateFlacCodec(python) : { encode: encodeRecording, verify: verifyRecording }, runtimeVersion: `${ready.runtime}/native-${ready.nativeVersion}`, startedAt: new Date().toISOString(), resources: { retainedPcmHighWaterBytes: 0, encodingCalls: 0, verificationCalls: 0, encodingMs: 0, verificationMs: 0, encodedBytes: 0, recognitionCpuMs: null, hostRssHighWaterBytes: process.memoryUsage().rss }, sequence: 0, sampleCount: 0, sourceEnd: 0, sourceSampleRate: null, busy: false, pcm: [], journal: createDictationJournal(identity), failure: null };
         return { ...identity, runtimeVersion: current.runtimeVersion, maxSamples: DICTATION_MAX_SAMPLES };
       } catch (error) { rpc.close(); lease.release(); throw error; }
       finally { starting = false; }
@@ -123,23 +128,27 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
         || !Number.isSafeInteger(frame.sourceSampleRate) || frame.sourceSampleRate < 16000 || frame.sourceSampleRate > 192000
         || (session.sourceSampleRate && session.sourceSampleRate !== frame.sourceSampleRate)) throw new Error("Discontinuous or oversized dictation audio.");
       session.busy = true;
-      // Keep accepted PCM even if inference fails, so Stop can still preserve the recording.
-      session.pcm.push(pcm); session.sequence++; session.sampleCount = frame.endSample;
+      // Only explicitly retained sessions accumulate recording PCM. Retry integrity keeps
+      // a digest and response, never another copy of accepted RAM-only audio.
+      if (session.retainAudio) session.pcm.push(pcm); session.sequence++; session.sampleCount = frame.endSample;
       session.sourceEnd = frame.sourceEndSample; session.sourceSampleRate = frame.sourceSampleRate;
+      session.resources.retainedPcmHighWaterBytes = session.retainAudio ? session.sampleCount * 2 : 0;
+      session.resources.hostRssHighWaterBytes = Math.max(session.resources.hostRssHighWaterBytes, process.memoryUsage().rss);
       try {
         if (!session.failure) {
           try {
             const response = await session.rpc.request({ type: "audio", pcm16Base64: frame.pcm16Base64 });
+            session.resources.recognitionCpuMs = Number.isFinite(response.cpuSeconds) ? response.cpuSeconds * 1000 : null;
             for (const event of response.events ?? []) session.journal.accept({ ...event, ...identityOf(session), modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion } as SpeechRecognitionEvent);
           } catch (error) { session.failure = (error as Error).message; }
         }
         // After provider failure, accepted PCM can still drain to a protected incomplete recording.
-        const result = { sampleCount: session.sampleCount, events: session.journal.snapshot(), ...(session.failure ? { inferenceError: session.failure } : {}) };
+        const result = { resources: { ...session.resources }, sampleCount: session.sampleCount, events: session.journal.snapshot(), ...(session.failure ? { inferenceError: session.failure + (session.retainAudio ? "" : " RAM-only speech that was not recognized cannot be recovered; no disk fallback was used.") } : {}) };
         session.lastFrame = { fingerprint, result }; return result;
       }
       finally { session.busy = false; }
     },
-    async stop(sessionId: string, captureFailure = "") {
+    async stop(sessionId: string, captureFailure = ""): Promise<SpeechFinalization | SpeechPreviewCompletion> {
       const session = current;
       if (!session || session.sessionId !== sessionId || session.busy) throw new Error("Session is missing or still receiving audio.");
       session.busy = true;
@@ -147,6 +156,7 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
         if (!session.finalized && !session.failure) {
           try {
             const response = await session.rpc.request({ type: "stop" });
+            session.resources.recognitionCpuMs = Number.isFinite(response.cpuSeconds) ? response.cpuSeconds * 1000 : null;
             for (const event of response.events ?? []) session.journal.accept({ ...event, ...identityOf(session), modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion });
           } catch (error) { session.failure = (error as Error).message; }
         }
@@ -155,16 +165,25 @@ export function createDictationEngine({ openAdapter = startAdapter, encodeRecord
         session.rpc.close();
         // Imported audio is a transient preview: no recording asset or project session is manufactured.
         if (session.previewOnly) {
-          const result = { events: session.journal.snapshot(), sampleCount: session.sampleCount, message: session.failure || captureFailure };
+          const result: SpeechPreviewCompletion = { kind: "preview", events: session.journal.snapshot(), sampleCount: session.sampleCount, message: session.failure || captureFailure };
+          session.journal.close(); session.lease.release(); current = null;
+          return result;
+        }
+        if (!session.retainAudio) {
+          const result: SpeechFinalization = { kind: "text-only", resources: { ...session.resources }, text: { id: session.sessionId, projectId: session.projectId, sceneId: session.sceneId, captureEpoch: session.captureEpoch, sampleCount: session.sampleCount, events: session.journal.snapshot() }, message: session.failure || captureFailure || "" };
           session.journal.close(); session.lease.release(); current = null;
           return result;
         }
         const pcm = Buffer.concat(session.pcm);
+        let started = performance.now(); session.resources.encodingCalls++;
         const flac = await session.codec.encode(pcm);
+        session.resources.encodingMs += performance.now() - started; session.resources.encodedBytes = flac.length;
+        started = performance.now(); session.resources.verificationCalls++;
         await session.codec.verify(flac, pcm);
-        const record = { schemaVersion: 1, id: session.sessionId, projectId: session.projectId, sceneId: session.sceneId, captureEpoch: session.captureEpoch, startedAt: session.startedAt, endedAt: new Date().toISOString(), status: session.failure || captureFailure ? "failed" : "stopped", retention: session.saveRecording ? "manual-deletion" : "awaiting-durable-text", sampleRate: 16000, sampleCount: session.sampleCount, sourceSampleRate: session.sourceSampleRate, sourceSampleCount: session.sourceEnd, resampling: "capture-worklet-box-v1", modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion, events: session.journal.snapshot(), recording: { projectRelativePath: `assets/audio/dictation-${session.sessionId}.flac`, encoding: "flac", bytes: flac.length, sha256: createHash("sha256").update(flac).digest("hex"), startSample: 0, endSample: session.sampleCount } };
+        session.resources.verificationMs += performance.now() - started;
+        const record: DictationSessionRecord & { sourceSampleRate: number; sourceSampleCount: number; resampling: string } = { schemaVersion: 1, id: session.sessionId, projectId: session.projectId, sceneId: session.sceneId, captureEpoch: session.captureEpoch, startedAt: session.startedAt, endedAt: new Date().toISOString(), status: session.failure || captureFailure ? "failed" : "stopped", retention: session.retentionPolicy === "manual-deletion" ? "manual-deletion" : session.retentionPolicy === "until-refinement-accepted" ? "awaiting-refinement-acceptance" : "awaiting-durable-text", sampleRate: 16000, sampleCount: session.sampleCount, sourceSampleRate: session.sourceSampleRate, sourceSampleCount: session.sourceEnd, resampling: "capture-worklet-box-v1", modelId: session.lease.model.id, modelRevision: session.lease.model.revision, runtimeVersion: session.runtimeVersion, events: session.journal.snapshot(), recording: { projectRelativePath: `assets/audio/dictation-${session.sessionId}.flac`, encoding: "flac", bytes: flac.length, sha256: createHash("sha256").update(flac).digest("hex"), startSample: 0, endSample: session.sampleCount } };
         session.journal.close(); session.lease.release(); current = null;
-        return { record, contentBase64: flac.toString("base64"), message: session.failure || captureFailure };
+        return { kind: "retained-audio", resources: { ...session.resources }, record, contentBase64: flac.toString("base64"), message: session.failure || captureFailure };
       } finally { session.busy = false; }
     },
   };

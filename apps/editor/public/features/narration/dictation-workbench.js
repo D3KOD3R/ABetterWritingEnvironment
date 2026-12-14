@@ -14,12 +14,12 @@ function refreshObservation() {
     const c = snapshot.capture, l = c?.lifecycle, q = c?.router;
     text("telemetry", JSON.stringify({ phase: l?.phase || "off / no observed epoch", physicalTracks: c?.resources?.tracks || [], audioContext: c?.resources?.contextState || "unavailable", captureEpoch: l?.epoch,
       inactivitySeconds: l && l.inactivityMs/1000, silenceSeconds: l?.silenceSeconds || snapshot.settings.silenceSeconds, shutdownRemainingSeconds: l && Math.max(0,(l.shutdownMs-l.inactivityMs)/1000),
-      ring: l?.ring, pipeline: q && { ...q, completed: q.completed.map(r => ({ id:r.id, startSample:r.startSample, endSample:r.endSample, sampleCount:r.sampleCount, saved:r.saved })) },
+      ring: l?.ring, pipeline: q && { ...q, completed: q.completed.map(r => ({ id:r.id, startSample:r.startSample, endSample:r.endSample, sampleCount:r.sampleCount, kind:r.kind, finalizationMs:r.finalizationMs, resources:r.resources, saved:r.saved })) },
       vad: l?.vad, classifier: c?.vad, confirmation: `${l?.confirmationFrames || 8} consecutive 20 ms speech decisions; no amplitude gate; no probability provided`, resources: c?.resources, releaseLatencyMs: c?.releaseLatencyMs,
-      acceptedTransportCalls: c?.transportCalls, cumulativeTransportMs: c?.transportMs, insertionTiming: c?.textTiming, traceItemsEvicted: l?.traceDropped, rendererHeapBytes: performance.memory?.usedJSHeapSize ?? "Unavailable", heapScope: "This observer renderer, includes browser bookkeeping; not process RSS", OS_CPU_RAM_power: "Unavailable; no sleep outcome inferred", error: c?.error || "",
+      engineResources: c?.engineResources, engineResourceScope: "PCM/codec counters; host RSS excludes model process; recognition CPU is cumulative per model process including load; unavailable when adapter does not expose it", acceptedTransportCalls: c?.transportCalls, cumulativeTransportMs: c?.transportMs, insertionTiming: c?.textTiming, traceItemsEvicted: l?.traceDropped, rendererHeapBytes: performance.memory?.usedJSHeapSize ?? "Unavailable", heapScope: "This observer renderer, includes browser bookkeeping; not process RSS", OS_CPU_RAM_power: "Unavailable; no sleep outcome inferred", error: c?.error || "",
     }, null, 2));
     text("events", JSON.stringify(l?.events?.map(e => ({ type:e.type, at:e.at, sample:e.sample, reason:e.reason, segment:e.segment && { id:e.segment.id, start:e.segment.startSample, end:e.segment.endSample } })) || [], null, 2));
-    const signature = JSON.stringify([snapshot.records.map(r=>r.id), inventory?.measuredAt]);
+    const signature = JSON.stringify([snapshot.records.map(r=>r.id), inventory?.measuredAt, q?.completed.map(r => r.id)]);
     if (signature !== lastLibrary) { lastLibrary = signature; renderLibrary(); }
     if (analysis && selected) drawMarkers();
   } catch (error) { showError(error); }
@@ -31,7 +31,13 @@ function renderLibrary() {
     button.textContent = `${record.startedAt}\n${(record.sampleCount/record.sampleRate).toFixed(3)} s · ${record.sampleCount} samples\n${file ? `${file.bytes} disk bytes` : inventory ? "MISSING from measured inventory" : "Disk not measured"}\n${record.status} · ${record.retention}\n${record.id}`;
     button.setAttribute("aria-pressed", String(selected?.record.id === record.id)); button.onclick = () => load(record.id).catch(showError); $("library").append(button);
   }
-  if (!snapshot.records.length) text("library", "No registered recordings in the active project.");
+  const textSegments = snapshot.capture?.router?.completed.filter(r => r.kind === "text-only") || [];
+  for (const segment of textSegments) {
+    const row = document.createElement("p");
+    row.textContent = `${segment.id}: ${(segment.sampleCount / 16000).toFixed(3)} s; text saved; RAM-only: no audio asset expected`;
+    $("library").append(row);
+  }
+  if (!snapshot.records.length && !textSegments.length) text("library", "No recordings or completed text-only segments observed.");
 }
 async function refreshDisk() {
   inventory = await bridge.inventory(); baseline ||= inventory;

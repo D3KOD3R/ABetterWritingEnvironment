@@ -1,4 +1,5 @@
 // Intent: persist desktop-local settings such as project roots and last-used project file paths.
+import { speechRetentionPolicy } from "../../../packages/shared-types/src/speech-retention.js";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ export function setSpeechSettingsLock(check: (patch: Partial<DesktopSettingsSnap
 
 function createDefaultDesktopSettingsSnapshot(): DesktopSettingsSnapshot {
   return {
+    speech: { retentionPolicy: "ram-only" },
     executionMode: "local-only",
     modelRoot: "C:\\Models\\AuthorSuite",
     assetRoot: "C:\\AuthorAssets",
@@ -43,6 +45,7 @@ function normalizeDesktopSettingsSnapshot(candidate: unknown): DesktopSettingsSn
     ? { version: 1 as const, deviceId: candidateValidation.deviceId, channel: candidateValidation.channel, groupId: typeof candidateValidation.groupId === "string" ? candidateValidation.groupId : "" } : null;
   return {
     speech: {
+      retentionPolicy: speechRetentionPolicy(speech?.retentionPolicy),
       microphoneValidation,
       refinementPreference: speech?.refinementPreference === "deferred" ? "deferred" : "",
       pinnedSections: [...new Set((Array.isArray(speech?.pinnedSections) ? speech.pinnedSections : []).filter(id => ["microphone", "live-model", "refinement", "recording", "runtime", "recovery"].includes(id)))],
@@ -75,12 +78,11 @@ function normalizeDesktopPublicId(value: unknown): string {
 }
 
 function readDesktopSettingsState(): DesktopSettingsSnapshot {
-  try {
-    const raw = readFileSync(DESKTOP_SETTINGS_STATE_PATH, "utf8");
-    return normalizeDesktopSettingsSnapshot(JSON.parse(raw));
-  } catch {
-    return createDefaultDesktopSettingsSnapshot();
-  }
+  let candidate;
+  try { candidate = JSON.parse(readFileSync(DESKTOP_SETTINGS_STATE_PATH, "utf8")); }
+  catch { return createDefaultDesktopSettingsSnapshot(); }
+  // Invalid explicit policy is a configuration error, never permission to change storage mode.
+  return normalizeDesktopSettingsSnapshot(candidate);
 }
 
 function writeDesktopSettingsState(snapshot: DesktopSettingsSnapshot): void {
@@ -96,11 +98,15 @@ export function createDesktopSettingsSnapshot(): DesktopSettingsSnapshot {
 
 // Intent: update only the desktop settings fields the browser is allowed to persist.
 export function updateDesktopSettingsSnapshot(patch: Partial<DesktopSettingsSnapshot>): DesktopSettingsSnapshot {
+  if (patch.speech && "retentionPolicy" in patch.speech) speechRetentionPolicy(patch.speech.retentionPolicy);
   if (patch.speech && "silenceSeconds" in patch.speech && (!Number.isInteger(patch.speech.silenceSeconds) || Number(patch.speech.silenceSeconds) < 1 || Number(patch.speech.silenceSeconds) > 60)) throw new Error("Speech silence timeout must be an integer from 1 to 60 seconds.");
   if (speechSettingsLocked(patch) && (patch.speech || patch.modelRoot)) throw new Error("Stop and finalize capture before changing speech or model-library settings.");
+  const previous = readDesktopSettingsState();
   const nextSnapshot = normalizeDesktopSettingsSnapshot({
-    ...readDesktopSettingsState(),
+    ...previous,
     ...patch,
+    // Independent settings surfaces must not reset an explicit retention preference.
+    speech: patch.speech ? { ...previous.speech, ...patch.speech } : previous.speech,
   });
   writeDesktopSettingsState(nextSnapshot);
   return nextSnapshot;

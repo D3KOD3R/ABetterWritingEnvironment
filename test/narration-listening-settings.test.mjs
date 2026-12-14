@@ -6,6 +6,18 @@ export async function runNarrationListeningSettingsTest() {
   const file=new URL('../apps/desktop/.desktop-state.json',import.meta.url),original=await readFile(file).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
   try {
     await writeFile(file,JSON.stringify({speech:{liveModelId:'existing-model'}}));
+    assert.equal(createDesktopSettingsSnapshot().speech.retentionPolicy,'ram-only');
+    for (const retentionPolicy of ['manual-deletion','until-durable-save','until-refinement-accepted','ram-only']) {
+      await dictationHost.handle('settings',{retentionPolicy},{});
+      assert.equal(createDesktopSettingsSnapshot().speech.retentionPolicy,retentionPolicy);
+    }
+    updateDesktopSettingsSnapshot({speech:{retentionPolicy:'manual-deletion'}});
+    updateDesktopSettingsSnapshot({speech:{channel:0}});
+    assert.equal(createDesktopSettingsSnapshot().speech.retentionPolicy,'manual-deletion','partial machine writers preserve the preference');
+    for(const retentionPolicy of ['disk',null,12]) {
+      await assert.rejects(dictationHost.handle('settings',{retentionPolicy},{}),/Invalid/);
+      assert.throws(()=>updateDesktopSettingsSnapshot({speech:{retentionPolicy}}),/Invalid/);
+    }
     assert.equal(createDesktopSettingsSnapshot().speech.silenceSeconds,5);
     updateDesktopSettingsSnapshot({speech:{...createDesktopSettingsSnapshot().speech,silenceSeconds:7}});
     assert.equal(createDesktopSettingsSnapshot().speech.silenceSeconds,7);assert.equal(createDesktopSettingsSnapshot().speech.liveModelId,'existing-model');
@@ -26,6 +38,8 @@ export async function runNarrationListeningSettingsTest() {
     assert.deepEqual(await readFile(file),before,'invalid values cannot write machine state');
     const owner=await dictationHost.handle('arm',{kind:'input-test'},{});
     await assert.rejects(dictationHost.handle('arm',{kind:'input-test'},{}),/Another microphone/);
+    await assert.rejects(dictationHost.handle('settings',{retentionPolicy:'ram-only'},{}),/Stop and finalize/);
+    assert.throws(()=>updateDesktopSettingsSnapshot({speech:{retentionPolicy:'ram-only'}}),/Stop and finalize/);
     assert.throws(()=>updateDesktopSettingsSnapshot({speech:{silenceSeconds:2}}),/Stop and finalize/);
     await assert.rejects(dictationHost.handle('disarm',{ownerId:'wrong'},{}),/stale/);
     await dictationHost.handle('disarm',owner,{});await dictationHost.handle('disarm',owner,{});

@@ -4,6 +4,23 @@
 **Repository:** `D3KOD3R/ABetterWritingEnvironment`  
 **Revision:** 1.3 — 23 November 2026
 
+## WP-05 execution contract and amendment - 14 December 2026
+
+The author-approved WP-05 amendment supersedes VTT-D04's default retention only. Dictation is a manuscript-writing feature; previously unset preferences default to RAM-only. Narration Follow remains banked. WP-05 prioritizes RAM-only production capture and shared persistent retention settings; automated removal remains gated by revision-bound manuscript durability and refinement acceptance.
+
+Ownership: retention preference is **app/machine** state in existing desktop speech settings, shared by User Settings and RHS. This baseline has no project-specific speech retention preference/override contract; none is invented. Capture policy, destination/anchor, final events and retries are **session/recovery** state. Retained recordings remain **semantic project** assets with existing project-relative references and Save As/reopen/relocation behavior. Historical recordings are never reinterpreted or removed by a default change.
+
+| Requirement / decision | Implementation and limits |
+| --- | --- |
+| WP-05A; R3-D10/D13 | RAM-only does not accumulate recording PCM or encode, decode-verify, hash or publish recordings. Frame integrity hashes remain. Typed text-only completion preserves capture/session identity and final events; the router preserves original destination/anchor, bounds, retries and acknowledgement before successor progression. |
+| Manuscript durability | Native final insertions use existing canonical history and ProjectPersistenceService, with saves after newly finalized utterances independently of audio segment boundaries. Failed insertion/save remains pending and stops capture; there is no disk fallback. Recognition failure cannot recover unrecognized RAM-only speech. Crashes can lose in-flight audio and unsaved text. |
+| WP-05B; VTT-D19/D23 | Four persistent policy intentions: RAM-only, until manuscript durable save, until refinement acceptance plus durable save, manual deletion. The host validates/freezes policy at arm and rejects mutation during capture/finalization/recovery. Both UI surfaces share the same preference and explain privacy/storage/recovery/refinement limitations. |
+| WP-05C; VTT-D04/D24 | **Cleanup gated.** Temporary options explicitly retain protected files indefinitely in this version. Generic save/host acknowledgements are not revision-bound recording/event receipts. No cleanup on unrelated/failed saves, inference success, rejected refinement, unresolved references or resource pressure. Existing quota/warning gaps remain outstanding, not newly claimed as delivered. |
+| Future refinement | Shared capability extension declares live STT, contextual text refinement or secondary audio transcription, input modality and retained-audio requirement. Future contextual refinement should use paragraph/chapter/manuscript/character/location/vocabulary context without original audio. No new runtime, retrieval system or refinement execution. |
+| Verification | Supervisor plus isolated RUNs and VTT workbench distinguish text-only completion from missing recordings. Fixture evidence, physical acceptance, process/renderer scopes and unmeasured power remain separate. See the WP-05 section of the Phase 03 report for exact source and results. |
+
+Local/remote requested branch baseline: `af40f0ea3a19941c06640413b488167529a53f11`. That worktree contains unrelated uncommitted application-data/persistence work. WP-05 uses isolated `feature/narration-vtt-wp05` from that SHA; no changes to the existing worktree, no merge and no remote push.
+
 ## Current execution contract — Phase 03 (27 November 2026)
 
 The author's “Proceed with Phase 03 implementation” brief authorizes milestones A–F in [Phase 03](narration-vtt-phase-03.md), including the [engineering workbench](narration-vtt-phase-03-verification-workbench.md). This supersedes the Phase 02 execution heading below for current work. Implement local application-owned VAD, bounded RAM pre-roll, explicit initial arm, automatic segments, shared adjustable silence, 300-second full release, protected audio, native insertion and safe rollover. Use the dedicated VTT branch, supervisor and isolated RUNs; publish verified cohesive commits with normal fast-forward pushes. No automatic deletion, new recovery journal/schema, replacement editor/history, full Follow/refinement/Studio work or Round 2 Decisions 14–18.

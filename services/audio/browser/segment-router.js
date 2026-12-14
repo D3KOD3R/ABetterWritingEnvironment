@@ -1,16 +1,29 @@
 // Single backend lease, bounded successor PCM, and ordered publication. Retry resumes stages, not speech input.
-export function createSegmentRouter({ open, send, finalize, insert, save, acknowledge, changed = () => {}, failed = () => {}, maxQueuedSamples = 20 * 16000, maxSegments = 3 }) {
+export function createSegmentRouter({ open, send, finalize, insert, save, saveText = async () => {}, acknowledge, changed = () => {}, failed = () => {}, maxQueuedSamples = 20 * 16000, maxSegments = 3 }) {
   const queue = [], completed = [];
   let pumping, error = null, queuedSamples = 0, highWater = 0, acceptedSamples = 0, processedSamples = 0;
   const snapshot = () => ({ queueSegments: queue.length, queuedSamples, queuedBytes: queuedSamples * 2, highWaterSamples: highWater, maxQueuedSamples, maxSegments, acceptedSamples, processedSamples, processing: Boolean(pumping), error: error?.message || "", stages: queue.map(s => ({ id: s.meta.id, stage: s.stage, closed: s.closed, samples: s.localEnd })), completed: [...completed] });
   const update = () => changed(snapshot());
   function fault(cause) { if (!error) { error = cause; queueMicrotask(() => failed(cause)); } update(); }
+  async function deliver(item) {
+    // Keep bounded final events across insertion/save failures. Audio acknowledged by
+    // transport is released independently; retry reuses native insertion deduplication.
+    insert(item.pendingEvents, item.meta);
+    const finals = item.pendingEvents.filter(e => e.status === "final").map(e => `${e.sessionId}:${e.utteranceId}`);
+    item.finalKeys ||= new Set();
+    if (finals.some(key => !item.finalKeys.has(key))) {
+      await saveText(item.meta);
+      finals.forEach(key => item.finalKeys.add(key));
+    }
+    item.pendingEvents = null;
+  }
   async function pump() {
     if (pumping || error) return pumping;
     pumping = (async () => {
       while (queue.length && !error) {
         const item = queue[0];
         if (!item.session) { item.stage = "starting"; update(); item.session = await open(item.meta); item.stage = "recording"; }
+        if (item.pendingEvents) await deliver(item);
         while (item.frames.length && !error) {
           const available = item.frames.reduce((n, f) => n + f.pcm.length, 0);
           if (available < 4000 && !item.closed) break;
@@ -26,20 +39,25 @@ export function createSegmentRouter({ open, send, finalize, insert, save, acknow
           const result = await send(item.session, frame);
           item.frames.splice(0, count); item.batch = null; item.sentSequence = frame.sequence + 1;
           queuedSamples -= frame.pcm.length; processedSamples += frame.pcm.length;
-          try { if (!item.skipInsert) insert(result.events, item.meta); } catch (cause) { item.skipInsert = true; fault(cause); }
+          item.pendingEvents = result.events || [];
+          await deliver(item);
           if (result.inferenceError && !item.inferenceErrorSeen) { item.inferenceErrorSeen = true; fault(new Error(result.inferenceError)); }
           update();
         }
         if (error) break;
         if (!item.closed) break;
-        if (!item.record) { item.stage = "finalizing"; update(); item.record = (await finalize(item.session, item.meta)).record; }
-        if (!item.inserted) {
-          try { if (!item.skipInsert) insert(item.record.events, item.meta); } catch (cause) { item.skipInsert = true; fault(cause); }
-          item.inserted = true; if (error) break;
+        if (!item.result) {
+          item.stage = "finalizing"; update(); const started = performance.now(); item.result = await finalize(item.session, item.meta); item.finalizationMs = performance.now() - started;
+          item.record = item.result.kind === "text-only" ? item.result.text : item.result.record;
+          if (!item.record) throw new Error("Missing typed dictation completion.");
         }
-        if (!item.saved) { item.stage = "saving"; update(); await save(item.record); item.saved = true; }
+        if (!item.inserted) {
+          item.pendingEvents = item.record.events || [];
+          await deliver(item); item.inserted = true;
+        }
+        if (!item.saved) { item.stage = "saving"; update(); await save(item.record, item.meta, item.result.kind || "retained-audio"); item.saved = true; }
         item.stage = "acknowledging"; update(); await acknowledge(item.record);
-        completed.push({ ...item.meta, id: item.record.id, segmentId: item.meta.id, sampleCount: item.record.sampleCount, recording: item.record.recording, saved: true });
+        completed.push({ ...item.meta, kind: item.result.kind || "retained-audio", finalizationMs: item.finalizationMs, resources: item.result.resources, message: item.result.message || "", id: item.record.id, segmentId: item.meta.id, sampleCount: item.record.sampleCount, recording: item.record.recording, saved: true });
         if (completed.length > 32) completed.shift();
         queue.shift(); update();
       }

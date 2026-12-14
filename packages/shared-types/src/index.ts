@@ -29,7 +29,7 @@ export type ExecutionMode = "local-only" | "hybrid";
 export type ProviderAvailability = "ready" | "disabled";
 
 export interface DesktopSettingsSnapshot {
-  speech?: { microphoneValidation?: { version: 1; deviceId: string; channel: number; groupId?: string } | null; refinementPreference?: "deferred" | ""; pinnedSections?: string[]; setupComplete?: boolean; setupStage?: number; liveModelId?: string; refinementModelId?: string; deviceId?: string; channel?: number; silenceSeconds?: number };
+  speech?: { retentionPolicy?: import("./speech-lifecycle.ts").SpeechRetentionPolicy; microphoneValidation?: { version: 1; deviceId: string; channel: number; groupId?: string } | null; refinementPreference?: "deferred" | ""; pinnedSections?: string[]; setupComplete?: boolean; setupStage?: number; liveModelId?: string; refinementModelId?: string; deviceId?: string; channel?: number; silenceSeconds?: number };
   executionMode: ExecutionMode;
   modelRoot: string;
   assetRoot: string;
@@ -772,3 +772,5 @@ export function formatCharacterRecord(character: Character): CharacterRecord {
 }
 
 export type { SpeechCaptureFrame, SpeechRecognitionEvent, DictationSessionRecord } from "./speech-events.ts";
+
+export type { SpeechRetentionPolicy, SpeechFinalization, SpeechTextCompletion, SpeechModelCapability, SpeechResourceMetrics } from "./speech-lifecycle.ts";

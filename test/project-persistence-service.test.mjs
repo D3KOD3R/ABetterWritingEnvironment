@@ -1580,6 +1580,15 @@ async function runDesktopPackageTransactionAssertions() {
   const normalCommitIndex = operationLog.findIndex((entry) => entry.startsWith("/api/project-package/save-commit:save-"));
   assert.equal(normalStageIndex >= 0 && normalLoadIndex > normalStageIndex && normalCommitIndex > normalLoadIndex, true);
 
+  const speechBefore = state.workspace.speech;
+  await service.saveDictationText({projectId: record.id}, destinationRoot);
+  assert.equal(state.workspace.speech, speechBefore, "RAM-only saves canonical text without registering audio");
+  await assert.rejects(service.saveDictationText({projectId: "wrong-project"}, destinationRoot), /original project/);
+  transportFailure = "/api/project-package/save-stage";
+  await assert.rejects(service.saveDictationText({projectId: record.id}, destinationRoot), /durably saved|save|failure/i);
+  transportFailure = null;
+  await service.saveDictationText({projectId: record.id}, destinationRoot);
+
   // Normal package Save must discard an unpublished generation for every editor-side failure boundary.
   for (const failurePath of [
     "/api/project-package/save-stage",

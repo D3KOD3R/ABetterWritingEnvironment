@@ -4,6 +4,7 @@ import base64
 import importlib.metadata
 import json
 import sys
+import time
 
 
 def reply(value):
@@ -58,7 +59,7 @@ def main():
                 stream.stop()
             else:
                 raise ValueError("Unsupported dictation request")
-            reply({"events": list(events)})
+            reply({"events": list(events), "cpuSeconds": time.process_time()})
             if request["type"] == "stop":
                 break
     finally:

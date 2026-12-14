@@ -35,7 +35,7 @@ export interface DictationSessionRecord {
   startedAt: string;
   endedAt: string;
   status: "stopped" | "failed";
-  retention: "manual-deletion" | "awaiting-durable-text";
+  retention: "manual-deletion" | "awaiting-durable-text" | "awaiting-refinement-acceptance";
   sampleRate: 16000;
   sampleCount: number;
   modelId: string;
