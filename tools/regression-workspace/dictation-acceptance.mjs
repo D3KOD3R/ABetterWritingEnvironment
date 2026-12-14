@@ -92,7 +92,8 @@ try {
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.setupComplete);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  result.checkpoints.push('Explicit permission refresh, no-output input test, three-stage setup and Finish Setup without recording');
- await page.locator('[data-dictation-input="saveRecording"]').check();
+ await page.locator('[data-dictation-input="retentionPolicy"]').selectOption('manual-deletion');
+ await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.retentionPolicy==='manual-deletion'&&!window.__VTT_READ__().view.settingBusy);
  await page.getByRole('button',{name:'Project',exact:true}).click();
  await page.locator('[data-action="open-keyboard-shortcut-settings"]').click();
  const selectedInput = await page.evaluate(()=>window.__VTT_READ__().view.devices[0].deviceId);

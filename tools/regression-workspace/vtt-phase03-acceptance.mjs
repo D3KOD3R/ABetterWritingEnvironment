@@ -14,6 +14,9 @@ for(const key of ['--workspace','--playwright-root','--model-root','--audio-fixt
 const root=fileURLToPath(new URL('../../',import.meta.url)),workspaceRoot=path.resolve(option('--workspace'));
 const modelRoot=path.resolve(option('--model-root')), audioFixture=path.resolve(option('--audio-fixture'));
 const scenario=option('--scenario') || 'segments';
+const retentionPolicy=option('--retention-policy') || 'manual-deletion', ramOnly=retentionPolicy==='ram-only';
+assert.ok(['ram-only','manual-deletion'].includes(retentionPolicy));
+const quick=args.includes('--stop-after-segments');
 if(!['segments','rollover'].includes(scenario)) throw new Error('Scenario must be segments or rollover');
 const runtimeRoot=option('--runtime-root') ? path.resolve(option('--runtime-root')) : null;
 if(args.includes('--install-runtime') && !runtimeRoot) throw new Error('--install-runtime requires an isolated --runtime-root');
@@ -22,9 +25,12 @@ if(runtimeRoot) { process.env.ABE_DICTATION_RUNTIME_ROOT=runtimeRoot; delete pro
 const {chromium}=createRequire(path.join(path.resolve(option('--playwright-root')),'package.json'))('playwright');
 const settingsPath=path.join(root,'apps/desktop/.desktop-state.json');
 const original=await readFile(settingsPath).catch(e=>{if(e.code==='ENOENT')return null;throw e});
-let run,browser,page,prepared,evidence,observer;const result={checkpoints:[],errors:[],runtimeRoot};
+let run,browser,page,prepared,evidence,observer;const result={checkpoints:[],errors:[],runtimeRoot,retentionPolicy,quick};
+async function instrument(context) {
+ await context.route('**/app.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace("  wireEvents();", "  wireEvents(); window.__VTT_WIRED__ = true;")+'\nwindow.__VTT_READ__=()=>structuredClone({id:state.activeProjectId,path:state.projectFilePath,storage:state.projectFileStorageMode,scene:state.selectedSceneId,speech:state.workspace?.speech,pane:state.activePane,subpanel:state.narrationSubpanel,view:state.dictationView,text:getSelectedScene()?.editorText});'});});
+}
 try {
- prepared=await prepareRun({workspaceRoot,worktree:root,caseId:`vtt-phase03-${scenario}`,allowDirty:args.includes('--allow-dirty'),expectedRegressionInvariant:'Application VAD gates real local recognition, protected exact PCM segments and native text, observed by a non-owning workbench; no physical microphone.'});
+ prepared=await prepareRun({workspaceRoot,worktree:root,caseId:`vtt-wp05-${retentionPolicy}-${scenario}`,allowDirty:args.includes('--allow-dirty'),expectedRegressionInvariant:`Application VAD, real local recognition, ${retentionPolicy} completion, native text durability and bounded queues; fake microphone only.`});
  evidence=path.join(prepared.manifest.evidenceRoot,'manual-test-results');
  const fixture=await makeFixture(audioFixture,scenario,evidence); result.fixture=fixture;
  await writeFile(settingsPath,JSON.stringify({executionMode:'local-only',modelRoot,projectRoot:prepared.manifest.allocatedProjectLocations.locationA,lastProjectFilePath:'',lastProjectFilePathExplicit:false}));
@@ -34,7 +40,7 @@ try {
  const audioFrames=new Map();
  const context=await browser.newContext({viewport:{width:1450,height:1100},permissions:['microphone','clipboard-read','clipboard-write']});
  context.on('request',request=>{if(request.url().endsWith('/api/dictation/audio')) {const body=request.postDataJSON(); if(!audioFrames.has(body.sessionId))audioFrames.set(body.sessionId,new Map());audioFrames.get(body.sessionId).set(body.sequence,Buffer.from(body.pcm16Base64,'base64'));}});
- await context.route('**/app.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace("  wireEvents();", "  wireEvents(); window.__VTT_WIRED__ = true;")+'\nwindow.__VTT_READ__=()=>structuredClone({id:state.activeProjectId,path:state.projectFilePath,storage:state.projectFileStorageMode,scene:state.selectedSceneId,speech:state.workspace?.speech,pane:state.activePane,subpanel:state.narrationSubpanel,view:state.dictationView,text:getSelectedScene()?.editorText});'});});
+ await instrument(context);
  page=await context.newPage();page.setDefaultTimeout(20000);page.on('pageerror',e=>{result.errors.push(e.message);console.log('BROWSER ERROR',e.message)});
  await page.goto(run.launchUrl);await page.waitForFunction(()=>window.__VTT_WIRED__);await page.waitForFunction(()=>typeof window.__VTT_READ__==='function');
  const token=await page.locator('meta[name="abe-speech-session"]').getAttribute('content');
@@ -100,13 +106,15 @@ try {
  await page.waitForFunction(()=>window.__VTT_READ__().view.settings?.setupComplete);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  result.checkpoints.push('Explicit permission refresh, no-output input test, three-stage setup and Finish Setup without recording');
- await page.locator('[data-dictation-input="saveRecording"]').check();
+ await page.locator('[data-dictation-input="retentionPolicy"]').selectOption(retentionPolicy);
+ await page.waitForFunction(policy=>window.__VTT_READ__().view.settings?.retentionPolicy===policy&&!window.__VTT_READ__().view.settingBusy,retentionPolicy);
  await page.getByRole('button',{name:'Project',exact:true}).click();
  await page.locator('[data-action="open-keyboard-shortcut-settings"]').click();
  const selectedInput = await page.evaluate(()=>window.__VTT_READ__().view.devices[0].deviceId);
  await page.locator('[data-dictation-settings="user"] [data-dictation-input="deviceId"]').selectOption(selectedInput);
  await page.waitForFunction(id=>window.__VTT_READ__().view.deviceId===id,selectedInput);
  assert.equal(await page.locator('[data-dictation-sidebar] [data-dictation-input="deviceId"]').inputValue(),selectedInput);
+ assert.equal(await page.locator('[data-dictation-settings="user"] [data-dictation-input="retentionPolicy"]').inputValue(),retentionPolicy);
  await page.locator('[data-action="close-keyboard-shortcut-settings-window"]').click();
  // Selecting a different input now requires fresh device-specific evidence.
  await page.locator('[data-dictation-sidebar] [data-action="dictation-test"]').click();
@@ -128,6 +136,10 @@ try {
  await editor.click();await page.keyboard.press('Control+A');await page.keyboard.type(initialText);
  await page.keyboard.press('Control+Home');for(let i=0;i<'John opened the door.'.length;i++)await page.keyboard.press('ArrowRight');
  await page.screenshot({path:path.join(evidence,'phase03-ready-before.png'),fullPage:true});
+ const cdp=await context.newCDPSession(page);await cdp.send('Performance.enable');
+ const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
+ const initialMetrics=await metrics();
+ if(ramOnly) assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.runtime.recordingReady,false,'RAM-only arms with encoder readiness unavailable');
  result.armedWallTime=Date.now(); await page.locator('[data-action="dictation-record"]').click();
  await page.waitForFunction(()=>window.__VTT_READ__().view.active);
  await page.waitForFunction(()=>window.__VTT_READ__().view.recording,null,{timeout:30000});
@@ -135,7 +147,7 @@ try {
  result.firstCanonicalWallMs=Date.now()-result.armedWallTime;
  await page.screenshot({path:path.join(evidence,'phase03-progressive-recording.png'),fullPage:true});
  result.checkpoints.push('Application VAD started real model inference and native middle insertion');
- const lockResponse=await fetch(`${run.baseUrl}/api/dictation/settings`,{method:'POST',headers:{'Content-Type':'application/json','X-ABE-Speech-Session':token},body:JSON.stringify({silenceSeconds:1})});assert.equal(lockResponse.status,400);
+ const lockResponse=await fetch(`${run.baseUrl}/api/dictation/settings`,{method:'POST',headers:{'Content-Type':'application/json','X-ABE-Speech-Session':token},body:JSON.stringify({retentionPolicy:ramOnly?'manual-deletion':'ram-only'})});assert.equal(lockResponse.status,400);
  // Opening the developer menu and observer must not invoke the shell's stop-before-navigation path.
  await page.locator('[data-action="toggle-developer-options-menu"]').click();
  const popup=context.waitForEvent('page');await page.locator('[data-action="open-vtt-workbench"]').click();observer=await popup;await observer.waitForLoadState();
@@ -152,13 +164,14 @@ try {
    await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.lifecycle.lastSample>242*16000,null,{timeout:120000});
    await page.locator('[data-dictation-transport] [data-action="dictation-stop"]').click();
  } else {
-   await page.waitForFunction(()=>window.__VTT_READ__().speech?.sessions.length===2,null,{timeout:80000});
+   await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.router?.completed.length===2,null,{timeout:80000});
    const stateAfter=await page.evaluate(()=>window.__VTT_READ__());
    assert.equal(stateAfter.view.armed,true);assert.equal(stateAfter.view.recording,false);
-   assert.match(stateAfter.speech.sessions[1].events.map(e=>e.text).join(' '),/ever/i);
-   result.checkpoints.push('Exactly two nonempty recordings across 20 s source pause; second recognized first word');
+   if(!ramOnly) assert.match(stateAfter.speech.sessions[1].events.map(e=>e.text).join(' '),/ever/i);
+   result.checkpoints.push('Exactly two completed segments across 20 s source pause');
  }
- await page.waitForFunction(()=>window.__VTT_READ__().speech?.sessions.length===2,null,{timeout:45000});
+ await page.waitForFunction(()=>window.__VTT_READ__().view.capture?.router?.completed.length===2,null,{timeout:45000});
+ if(!ramOnly) {
  await observer.locator('#refresh').click();await observer.locator('#library button').first().click();
  await observer.waitForFunction(()=>document.querySelector('#asset').textContent.startsWith('SHA-256 verified'));
  await observer.waitForFunction(()=>document.querySelector('#analysis').textContent.includes('result bytes'));
@@ -169,7 +182,13 @@ try {
  await observer.locator('#player').evaluate(a=>{a.currentTime=1;});await observer.waitForFunction(()=>Math.abs(document.querySelector('#player').currentTime-1)<.05);
  await observer.screenshot({path:path.join(evidence,'vtt-workbench-recording.png'),fullPage:true});
  result.checkpoints.push('Workbench verified persisted bytes, decoded sample count, waveform/FFT worker, playback, pause and seek');
- if(scenario==='segments') {
+ } else {
+   await observer.waitForFunction(()=>document.querySelector('#library').textContent.includes('no audio asset expected'));
+   await observer.screenshot({path:path.join(evidence,'vtt-workbench-text-only.png'),fullPage:true});
+   result.checkpoints.push('Workbench distinguishes text-only completion without reporting missing audio');
+ }
+ if(quick && scenario==='segments') { await page.locator('[data-dictation-transport] [data-action="dictation-stop"]').click(); }
+ if(scenario==='segments' && !quick) {
    const cdp=await context.newCDPSession(page);await cdp.send('Performance.enable');
    const metric=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
    const a=await metric(); await page.waitForTimeout(10000); const b=await metric();
@@ -198,30 +217,53 @@ try {
  await page.waitForFunction(()=>!window.__VTT_READ__().view.busy);
  const done=await page.evaluate(()=>window.__VTT_READ__());result.capture=done.view.capture;
  result.totalWallMs=Date.now()-result.armedWallTime;
- assert.equal(done.speech.sessions.length,2);assert.ok(done.text.startsWith('John opened the door.'));assert.ok(done.text.endsWith(' The corridor was empty.'));
- result.diskFiles=(await readdir(path.join(result.project,'assets','audio'))).filter(name=>name.endsWith('.flac'));assert.equal(result.diskFiles.length,2,'No extra idle or empty recording assets');
+ assert.equal(done.speech?.sessions?.length || 0,ramOnly?0:2);assert.ok(done.text.startsWith('John opened the door.'));assert.ok(done.text.endsWith(' The corridor was empty.'));
+ result.diskFiles=(await readdir(path.join(result.project,'assets','audio')).catch(e=>{if(e.code==='ENOENT')return [];throw e;}));assert.equal(result.diskFiles.length,ramOnly?0:2,'RAM-only creates no audio files; retained mode has no extra idle files');
  const segments=done.view.capture.router.completed;assert.equal(segments.length,2);
+ for(const segment of segments) {
+   assert.equal(segment.kind,ramOnly?'text-only':'retained-audio');
+   assert.equal(segment.resources.encodingCalls,ramOnly?0:1);
+   assert.equal(segment.resources.verificationCalls,ramOnly?0:1);
+   assert.equal(segment.resources.retainedPcmHighWaterBytes,ramOnly?0:segment.sampleCount*2);
+ }
+ assert.ok(done.view.capture.router.highWaterSamples<=done.view.capture.router.maxQueuedSamples+320);
+ result.checkpoints.push('Exact codec/PCM counters match retention; transport remains bounded');
  if(scenario==='rollover'){assert.equal(segments[0].reason,'sample-cap-rollover');assert.equal(segments[0].endSample,segments[1].startSample);assert.equal(segments[0].sampleCount,230*16000);}
  else {assert.ok(segments[1].startSample>segments[0].endSample);assert.equal(segments[1].preRollSamples,8000);}
  const active=JSON.parse(await readFile(path.join(runtimeRoot,'active.json'),'utf8'));
  const codec=privateFlacCodec(path.join(runtimeRoot,active.generation,'payload','python.exe'));
  result.assets=[];
- for(const record of done.speech.sessions){const file=await readFile(path.join(result.project,record.recording.projectRelativePath));const frames=audioFrames.get(record.id);const pcm=Buffer.concat([...frames.entries()].sort((a,b)=>a[0]-b[0]).map(([,b])=>b));
+ for(const record of done.speech?.sessions || []){const file=await readFile(path.join(result.project,record.recording.projectRelativePath));const frames=audioFrames.get(record.id);const pcm=Buffer.concat([...frames.entries()].sort((a,b)=>a[0]-b[0]).map(([,b])=>b));
    assert.equal(pcm.length,record.sampleCount*2);await codec.verify(file,pcm);assert.equal(createHash('sha256').update(file).digest('hex'),record.recording.sha256);
    result.assets.push({id:record.id,samples:record.sampleCount,bytes:file.length,sha256:record.recording.sha256,pcmSha256:createHash('sha256').update(pcm).digest('hex')});}
- result.checkpoints.push('Every saved FLAC decoded exactly equals ordered acknowledged PCM; protected registration hashes match');
+ result.checkpoints.push(ramOnly?'No application-managed audio files, recording PCM, encoding or verification calls':'Every saved FLAC decoded exactly equals ordered acknowledged PCM; protected registration hashes match');
  await editor.click();await page.keyboard.press('Control+z');await page.waitForFunction(text=>window.__VTT_READ__().text!==text,done.text);await page.keyboard.press('Control+y');await page.waitForFunction(text=>window.__VTT_READ__().text===text,done.text);
- await page.reload();await page.waitForFunction(()=>window.__VTT_WIRED__);await page.waitForFunction(()=>window.__VTT_READ__().speech?.sessions.length===2);assert.equal((await page.evaluate(()=>window.__VTT_READ__())).text,done.text);
+ const finalMetrics=await metrics();result.rendererResources={scope:'Main editor renderer CDP; excludes Python/host and observer',wallSeconds:finalMetrics.Timestamp-initialMetrics.Timestamp,cpuTaskSeconds:finalMetrics.TaskDuration-initialMetrics.TaskDuration,heapStartBytes:initialMetrics.JSHeapUsedSize,heapEndBytes:finalMetrics.JSHeapUsedSize};
+ await page.reload();await page.waitForFunction(()=>window.__VTT_WIRED__);await page.waitForFunction(()=>window.__VTT_READ__().path.endsWith('Dictation Acceptance'));
+ await page.waitForFunction(policy=>window.__VTT_READ__().view.settings?.retentionPolicy===policy,retentionPolicy);assert.equal((await page.evaluate(()=>window.__VTT_READ__())).text,done.text);
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,false);
  await page.screenshot({path:path.join(evidence,'phase03-off-after.png'),fullPage:true});
- result.checkpoints.push('Native undo/redo and saved project reload preserve manuscript and two protected recordings without rearming');
+ result.checkpoints.push('Native undo/redo and saved project reload preserve manuscript and retention preference without rearming');
+ // Cold restart uses a fresh attributed RUN and the same disposable settings/browser state.
+ const firstManifest=prepared.manifestPath, coldStorage=await context.storageState(), port=new URL(run.baseUrl).port;
+ await browser.close();browser=null;await run.stop();run=null;
+ prepared=await prepareRun({workspaceRoot,worktree:root,caseId:`vtt-wp05-${retentionPolicy}-cold`,allowDirty:args.includes('--allow-dirty'),expectedRegressionInvariant:'Cold host/browser restart preserves the shared retention policy and exact saved manuscript.'});
+ result.runs=[firstManifest,prepared.manifestPath];
+ run=await startRun(prepared.manifestPath,{mode:'vtt-wp05-cold',port:Number(port)});
+ browser=await chromium.launch({channel:'chrome',headless:true});const cold=await browser.newContext({viewport:{width:1450,height:1100},storageState:coldStorage});await instrument(cold);
+ page=await cold.newPage();await page.goto(run.launchUrl);await page.waitForFunction(()=>window.__VTT_WIRED__&&window.__VTT_READ__);
+ await page.waitForFunction(p=>window.__VTT_READ__().path===p,result.project);
+ await page.waitForFunction(policy=>window.__VTT_READ__().view.settings?.retentionPolicy===policy,retentionPolicy);
+ assert.equal((await page.evaluate(()=>window.__VTT_READ__())).text,done.text);
+ result.checkpoints.push('Cold host/browser restart preserves retention and exact saved manuscript');
  result.status='passed';
 } catch(error){result.status='failed';result.failure=error.stack;console.log(error.stack);if(page){result.failureState=await page.evaluate(()=>window.__VTT_READ__?.()).catch(()=>null);await page.screenshot({path:path.join(evidence,'failure.png'),fullPage:true}).catch(()=>{});}}
 finally {
  await browser?.close();if(run)await run.stop();if(original)await writeFile(settingsPath,original);else await unlink(settingsPath).catch(()=>{});
  if(prepared){const manifest=JSON.parse(await readFile(prepared.manifestPath,'utf8'));result.provenance={manifest:prepared.manifestPath,sourceCommit:manifest.gitHeadSha,sourceIdentityUnchanged:manifest.sourceIdentityUnchanged,runStatus:manifest.runStatus};if(manifest.sourceIdentityUnchanged!==true){result.status='failed';result.failure ||= 'Source identity changed during RUN';}}
+ if(result.runs) for(const file of result.runs) {const m=JSON.parse(await readFile(file,'utf8'));assert.equal(m.sourceIdentityUnchanged,true);assert.equal(m.runStatus,'completed');}
  if(evidence){await writeFile(path.join(evidence,'phase03-acceptance.json'),JSON.stringify(result,null,2));
- const ids=scenario==='rollover'?['ASD-T06','ASD-T09','ASD-T11','ASD-T14','WB-T01','WB-T08']:['ASD-T02','ASD-T03','ASD-T06','ASD-T11','ASD-T13','ASD-T14','WB-T01','WB-T04','WB-T05','WB-T12'];
+ const ids=quick?['WP05-RAM-RETAINED-COMPARISON']:scenario==='rollover'?['ASD-T06','ASD-T09','ASD-T11','ASD-T14','WB-T01','WB-T08']:['ASD-T02','ASD-T03','ASD-T06','ASD-T11','ASD-T13','ASD-T14','WB-T01','WB-T04','WB-T05','WB-T12'];
  await writeFile(path.join(evidence,'workbench-case-summary.json'),JSON.stringify({schemaVersion:1,runId:prepared.manifest.runId,sourceCommit:result.provenance?.sourceCommit,timestamp:new Date().toISOString(),inputMode:'Chrome deterministic fake microphone, real elapsed clock and pinned local Moonshine; physical device / OS sleep not tested',cases:ids.map(id=>({id,status:result.status==='passed'?'Pass':'Fail',preconditions:`Isolated RUN, ${scenario} fixture, local Moonshine`,expected:'Assertions in vtt-phase03-acceptance.mjs; fixture/device limits remain explicit',observed:result.failure || result.checkpoints.join('; '),evidence:path.join(evidence,'phase03-acceptance.json')}))},null,2));}
  console.log(JSON.stringify({status:result.status,failure:result.failure,evidence,manifest:prepared?.manifestPath,checkpoints:result.checkpoints}));
 }

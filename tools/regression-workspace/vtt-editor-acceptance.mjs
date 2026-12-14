@@ -40,9 +40,9 @@ window.__WP04__ = { manuscript: dictationManuscript,
     if(action==='arm')return {ownerId:'fixture',captureEpoch:'fixture'};
     if(action==='start')return {sessionId:payload.segmentId};
     if(action==='audio')return {events:[{sessionId:payload.sessionId,utteranceId:'one',status:'partial',text:'pending words that shift visible hit testing'}]};
-    if(action==='stop') { if(payload.sessionId==='fixture:1')await new Promise(r=>{release=r;}); return {record:{id:payload.sessionId,events:[{sessionId:payload.sessionId,utteranceId:'one',status:'final',text:payload.sessionId==='fixture:1'?'OLD':'NEW'}]}}; }
+    if(action==='stop') { if(payload.sessionId==='fixture:1')await new Promise(r=>{release=r;}); return {kind:'text-only',text:{id:payload.sessionId,events:[{sessionId:payload.sessionId,utteranceId:'one',status:'final',text:payload.sessionId==='fixture:1'?'OLD':'NEW'}]}}; }
     return {};
-   },insert:(events,meta)=>dictationManuscript.apply(events,meta),save:async record=>saved.push(record.id)
+   },insert:(events,meta)=>dictationManuscript.apply(events,meta),save:async(record,meta)=>{await projectPersistenceService.saveDictationText(meta.destination,meta.destination.activeProjectRoot);saved.push(record.id);}
   });
   window.__WP04_LIVE__={feed(count){for(let i=0;i<count;i++){const start=sample;sample+=320;time+=20;input.onFrame({pcm:new Int16Array(320),startSample:start,endSample:sample,sourceStartSample:start,sourceEndSample:sample,sourceSampleRate:16000});}},snapshot:()=>live.snapshot(),release:()=>release?.(),ready:()=>!!release,async stop(){console.log('WP04 stopping');await live.stop();console.log('WP04 stopped');dictationManuscript.finish();return {stops,saved};}};
  },
