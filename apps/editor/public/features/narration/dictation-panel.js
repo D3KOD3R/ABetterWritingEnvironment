@@ -66,6 +66,7 @@ export function renderDictationModels(view, liveOnly = false) {
   const group = (role) => `<h4>${role === "live" ? "Live Dictation Models — required" : "Refinement Models — optional"}</h4>
     ${role === "refinement" ? "<p>Refinement execution is not available in this checkpoint. Whisper is not needed for live dictation.</p>" : "<p>Moonshine Tiny is the supported lightweight CPU model.</p>"}
     ${(view.models || []).filter(m => m.roles.includes(role)).map(model => `<article class="dictation-model"><strong>${e(model.displayName)}</strong>
+    ${(model.capabilities || []).map(capability => `<p>Input: ${e(capability.input)}. ${e(capability.workflow === "live-stt" ? "Live speech-to-text" : capability.workflow === "contextual-text-refinement" ? "Contextual text refinement" : "Secondary audio transcription")}. ${capability.requiresRetainedAudio ? "Requires retained or imported audio; unavailable from RAM-only speech after release." : "No retained audio required."}</p>`).join("")}
     <p>${e(model.description)} · ${e(model.license)} · ${model.artifacts.reduce((n, a) => n + a.bytes, 0).toLocaleString()} bytes</p>
     <p>${model.installed ? (view.settings?.[`${role}ModelId`] === model.id ? (role === "live" && view.model?.ready ? "Ready · Selected" : "Selected") : "Installed") : "Not Installed"} · ${e(model.runtime)} · ${e(model.timing)} timing</p>
     ${model.path ? `<p>Location: ${e(model.path)}</p>` : ""}

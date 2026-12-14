@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSpeechModelStore } from "../services/local-ai/speech-model-store.ts";
+import { createSpeechModelStore, speechCatalog } from "../services/local-ai/speech-model-store.ts";
 
 export async function runLocalAiSpeechStoreTest() {
+  assert.deepEqual(speechCatalog.find(m => m.roles.includes("live")).capabilities, [{workflow:"live-stt",input:"audio",requiresRetainedAudio:false}]);
+  assert.deepEqual(speechCatalog.find(m => m.roles.includes("refinement")).capabilities, [{workflow:"secondary-audio-transcription",input:"audio",requiresRetainedAudio:true}]);
   const root = await mkdtemp(join(tmpdir(), "abe-speech-install-"));
   const bytes = Buffer.from("deterministic model fixture");
   const model = { id: "fixture", revision: "abc123", displayName: "Fixture", runtime: "moonshine-voice", sourceUrl: "https://example.invalid/pinned", roles: ["live"], artifacts: [{ filename: "model.ort", bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), url: "https://example.invalid/model" }] };

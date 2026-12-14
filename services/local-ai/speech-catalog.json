@@ -21,6 +21,13 @@
           "sha256": "5bc2b3860aa151a4c6e7bb095e1fcce7cf12c7b020ca08dcec0c6d018bb7dd94",
           "bytes": 43550795
         }
+      ],
+      "capabilities": [
+        {
+          "workflow": "secondary-audio-transcription",
+          "input": "audio",
+          "requiresRetainedAudio": true
+        }
       ]
     },
     {
@@ -78,6 +85,13 @@
           "url": "https://huggingface.co/moonshine-ai/moonshine-voice-assets/resolve/015f7269048251aff164cb60df02bfea76884c8f/model/tiny-streaming-en/quantized_26_07_30/tokenizer.bin",
           "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d",
           "bytes": 249974
+        }
+      ],
+      "capabilities": [
+        {
+          "workflow": "live-stt",
+          "input": "audio",
+          "requiresRetainedAudio": false
         }
       ]
     }

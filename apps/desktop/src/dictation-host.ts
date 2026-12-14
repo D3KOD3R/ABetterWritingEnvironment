@@ -48,6 +48,9 @@ async function readiness(models: ReturnType<typeof createSpeechModelStore>) {
         try {
           lease = await models.acquire(settings.speech.liveModelId);
           if (!lease.model.roles.includes("live")) throw new Error("Selected model is not compatible with Live Dictation.");
+          const capability = lease.model.capabilities?.find(c => c.workflow === "live-stt");
+          if (!capability || capability.input !== "audio") throw new Error("Selected model does not declare compatible live STT input.");
+          if (capability.requiresRetainedAudio && !retainsSpeechAudio(settings.speech?.retentionPolicy)) throw new Error("Selected model requires retained audio. Choose a compatible model or explicitly change retention before capture.");
           model = await probeDictationModel(lease.path, choice.python);
         } catch (error) { model = { ready: false, message: (error as Error).message }; }
         finally { lease?.release(); }
@@ -244,6 +247,8 @@ export const dictationHost = {
       if (!id) throw new Error("Select a Live Dictation model first.");
       const lease = await models.acquire(id);
       if (!lease.model.roles.includes("live")) { lease.release(); throw new Error("Selected model is not a live recognizer."); }
+      const liveCapability = lease.model.capabilities?.find(c => c.workflow === "live-stt");
+      if (!liveCapability || liveCapability.input !== "audio" || liveCapability.requiresRetainedAudio && !retainsSpeechAudio(retentionPolicy)) { lease.release(); throw new Error("Model capability is incompatible with the selected retention policy."); }
       const result = await engine.start({ projectId: body.projectId, sceneId: body.sceneId, captureEpoch: owned ? owner!.captureEpoch : undefined, retentionPolicy, lease, ...choice });
       packageContext = { root: body.activeProjectRoot, projectId: body.projectId }; stopped = null;
       startedSegment = owned && body.segmentId ? { ownerId: body.ownerId, segmentId: body.segmentId, result } : null;

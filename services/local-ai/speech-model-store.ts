@@ -3,9 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import type { SpeechModelCapability } from "../../packages/shared-types/src/speech-lifecycle.ts";
 import catalog from "./speech-catalog.json" with { type: "json" };
 
-export const speechCatalog = catalog.models;
+// Capability metadata does not change pinned artifact revisions or existing installation receipts.
+export const speechCatalog = catalog.models as Array<Omit<typeof catalog.models[number], "capabilities"> & { capabilities?: SpeechModelCapability[] }>;
 type Model = typeof speechCatalog[number];
 type Progress = { modelId: string; state: string; downloadedBytes: number; verifiedBytes: number; totalBytes: number; message?: string };
 
