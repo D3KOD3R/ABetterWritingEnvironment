@@ -93,3 +93,53 @@ export function estimateNarrationVisibleTextRange({
     overscanLines: safeOverscanLines,
   };
 }
+
+// Intent: select the visible manuscript range from measured word positions (see resolveTextareaWordGeometry).
+// viewportTop/viewportBottom are in the same coordinate space as the word tops (the textarea's content box).
+export function selectNarrationVisibleTextRangeFromWordGeometry({
+  words = [],
+  textLength = 0,
+  viewportTop = 0,
+  viewportBottom = 0,
+  lineHeight = 1,
+  overscanLines = DEFAULT_OVERSCAN_LINES,
+} = {}) {
+  if (!Array.isArray(words) || !words.length || !(textLength > 0)) {
+    return null;
+  }
+
+  const safeLineHeight = Math.max(1, Number(lineHeight) || 1);
+  const overscan = Math.max(0, Math.floor(Number(overscanLines) || 0)) * safeLineHeight;
+  const top = Number(viewportTop) - overscan;
+  const bottom = Number(viewportBottom) + overscan;
+  // Word tops are non-decreasing in document order, so binary search the first word whose line reaches the
+  // viewport and the last word whose line starts inside it.
+  let low = 0;
+  let high = words.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (words[middle].top + safeLineHeight <= top) low = middle + 1;
+    else high = middle;
+  }
+  const firstIndex = low;
+  low = firstIndex;
+  high = words.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (words[middle].top < bottom) low = middle + 1;
+    else high = middle;
+  }
+  const lastIndex = low - 1;
+  if (firstIndex >= words.length || lastIndex < firstIndex) {
+    return null;
+  }
+
+  return {
+    startOffset: clampNumber(words[firstIndex].startOffset, 0, textLength),
+    endOffset: clampNumber(words[lastIndex].endOffset, 0, textLength),
+    firstVisibleLine: Math.max(0, Math.floor(top / safeLineHeight)),
+    lastVisibleLine: Math.max(0, Math.ceil(bottom / safeLineHeight) - 1),
+    overscanLines: Math.max(0, Math.floor(Number(overscanLines) || 0)),
+    measured: true,
+  };
+}

@@ -71,6 +71,7 @@ const TEXTAREA_OFFSET_MIRRORED_STYLE_PROPERTIES = Object.freeze([
 ]);
 
 const narrationFollowLayerRenderCache = new WeakMap();
+const textareaWordGeometryCache = new WeakMap();
 
 // Intent: keep the active compatibility host markup replaceable by a later editor implementation.
 export function renderTextareaEditorHostHTML({
@@ -1366,6 +1367,77 @@ function measureTextareaOffsetTop(textarea, offset) {
   const top = marker.offsetTop;
   mirror.remove();
   return top;
+}
+
+// Intent: measure where every word of the textarea renders (its top within the textarea's content box), with
+// one hidden-mirror layout per text/width/font change. Narration Follow needs offset<->screen mapping on every
+// recognition event; the per-call mirror (measureTextareaOffsetTop) re-lays out the whole scene each time, and
+// the characters-per-line estimate drifted ~300 characters behind the real viewport in a 9k-character scene.
+export function resolveTextareaWordGeometry(host) {
+  const textarea = host?.textarea;
+  if (!(textarea instanceof HTMLTextAreaElement)) {
+    return null;
+  }
+
+  const style = window.getComputedStyle(textarea);
+  const bounds = textarea.getBoundingClientRect();
+  const text = textarea.value;
+  const key = [bounds.width, style.font, style.lineHeight, style.letterSpacing, style.wordSpacing, style.paddingTop].join("|");
+  const cached = textareaWordGeometryCache.get(textarea);
+  if (cached && cached.key === key && cached.text === text) {
+    return cached;
+  }
+
+  const mirror = document.createElement("div");
+  for (const property of TEXTAREA_OFFSET_MIRRORED_STYLE_PROPERTIES) {
+    mirror.style[property] = style[property];
+  }
+  Object.assign(mirror.style, {
+    position: "absolute",
+    visibility: "hidden",
+    pointerEvents: "none",
+    top: "0",
+    left: "-9999px",
+    width: `${bounds.width}px`,
+    minHeight: "0",
+    height: "auto",
+    overflow: "hidden",
+    whiteSpace: "pre-wrap",
+  });
+
+  const words = [];
+  const spans = [];
+  let cursor = 0;
+  for (const match of text.matchAll(/\S+/g)) {
+    if (match.index > cursor) {
+      mirror.append(document.createTextNode(text.slice(cursor, match.index)));
+    }
+    const span = document.createElement("span");
+    span.textContent = match[0];
+    mirror.append(span);
+    spans.push(span);
+    words.push({ startOffset: match.index, endOffset: match.index + match[0].length, top: 0 });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) {
+    mirror.append(document.createTextNode(text.slice(cursor)));
+  }
+
+  document.body.append(mirror);
+  // One layout, then reads only: offsetTop does not invalidate layout between spans.
+  for (let index = 0; index < spans.length; index += 1) {
+    words[index].top = spans[index].offsetTop;
+  }
+  mirror.remove();
+
+  const geometry = {
+    key,
+    text,
+    words,
+    lineHeight: parseFloat(style.lineHeight || "0") || 1,
+  };
+  textareaWordGeometryCache.set(textarea, geometry);
+  return geometry;
 }
 
 export function estimateTextareaVisualLineBeforeOffset(text, offset, charactersPerLine) {

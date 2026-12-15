@@ -362,6 +362,7 @@ import {
   renderTextareaSpellcheckLayer,
   resolveTextareaEditorHostContentWidth,
   resolveTextareaVisualLineIndexForOffset,
+  resolveTextareaWordGeometry,
   resolveTextareaEditorHost,
   restoreTextareaEditorHostBookmark,
   restoreTextareaEditorHostViewport,
@@ -427,7 +428,10 @@ import {
   createNarrationReadingRateTracker,
 } from "./features/narration/narration-reading-rate-service.js";
 import { createNarrationFollowViewportMetricsCache } from "./features/narration/narration-follow-viewport-metrics-service.js";
-import { estimateNarrationVisibleTextRange } from "./features/narration/narration-visible-range-service.js";
+import {
+  estimateNarrationVisibleTextRange,
+  selectNarrationVisibleTextRangeFromWordGeometry,
+} from "./features/narration/narration-visible-range-service.js";
 import {
   createNarrationFollowLeadSelection,
   resolveNarrationFollowViewportOffsets,
@@ -445,10 +449,13 @@ import {
   createPrimaryLiveWithCleanupTrackerProvider,
 } from "./features/narration/narration-live-speech-tracker-service.js";
 import { createNarrationSpeechRecognitionService } from "./features/narration/narration-speech-recognition-service.js";
-import { createDesktopRealtimeSpeechTrackerProvider } from "./features/narration/narration-desktop-speech-tracker-service.js";
+import {
+  createDesktopRealtimeSpeechTrackerProvider,
+  DESKTOP_SHERPA_ONNX_PROVIDER_ID,
+} from "./features/narration/narration-desktop-speech-tracker-service.js";
 import { createNarrationLiveAudioFrameService } from "./features/narration/narration-live-audio-frame-service.js";
 import { createNarrationRealtimeSpeechClient } from "./features/narration/narration-realtime-speech-client.js";
-import { createNarrationViewportTracker } from "./features/narration/narration-viewport-tracker-service.js";
+import { createNarrationFollowScrollController } from "./features/narration/narration-follow-scroll-controller.js";
 import {
   NARRATION_AUDIO_PANEL_ID,
   renderNarrationMetadataPanelHTML,
@@ -912,9 +919,11 @@ let spellcheckHoverMenuHideTimer = null;
 let spellcheckBaseLexicon = null;
 let spellcheckReferenceLexicon = null;
 let narrationRecordingRuntime = null;
-let narrationViewportTracker = null;
+let narrationFollowScrollController = null;
 let narrationReadingRateTracker = null;
-let narrationFollowViewportPulseTimerId = null;
+// Runtime-only frame loop for continuous follow scrolling; the codeframe is captured per observed evidence.
+let narrationFollowScrollFrameId = null;
+let narrationFollowScrollTarget = null;
 let narrationFollowPreviewFrameId = null;
 let voiceRecordingPlaybackTelemetryTimerId = null;
 let voiceRecordingPlaybackTelemetryStartedAtMs = 0;
@@ -1210,7 +1219,7 @@ const narrationReadingRateLog = developerLogger.createSource("NarrationReadingRa
 const draftProofingLog = developerLogger.createSource("DraftProofingService");
 const spotifyMusicLog = developerLogger.createSource("SpotifyMusicService");
 const milestoneSoundEffectsLog = developerLogger.createSource("MilestoneSoundEffectsService");
-narrationViewportTracker = createNarrationViewportTracker({
+narrationFollowScrollController = createNarrationFollowScrollController({
   logger: narrationViewportTrackerLog,
 });
 narrationReadingRateTracker = createNarrationReadingRateTracker({
@@ -1690,6 +1699,12 @@ const desktopCleanupSpeechTrackerProvider = createDesktopRealtimeSpeechTrackerPr
   liveAudioFrameService: narrationLiveAudioFrameService,
   getRuntime: () => narrationRecordingRuntime,
   applyRuntimePatch: (recordingId, patch) => {
+    // After a runtime failover (browser speech failed mid-take) the runtime's provider becomes local sherpa and
+    // this tracker drives live follow, so its patches apply in full.
+    if (narrationRecordingRuntime?.speechProviderId === DESKTOP_SHERPA_ONNX_PROVIDER_ID) {
+      applyNarrationRecordingRuntimePatch(recordingId, patch);
+      return;
+    }
     if (typeof patch?.cleanupTranscript !== "string") {
       return;
     }
@@ -1699,7 +1714,12 @@ const desktopCleanupSpeechTrackerProvider = createDesktopRealtimeSpeechTrackerPr
     });
   },
   refreshSession: () => updateNarrationTakeSessionFromRuntime(),
-  resolveFollowMatch: () => null,
+  // Only consulted after promoteToLive(); while cleanup-only, snapshots return before matching.
+  resolveFollowMatch: ({ transcript, runtime, speechSnapshot }) => resolveNarrationFollowMatchForTranscript({
+    transcript,
+    runtime,
+    speechSnapshot,
+  }),
   logger: narrationFollowTrackerLog,
   applyLiveTranscriptPatches: false,
 });
@@ -3323,6 +3343,12 @@ function wireEvents() {
 
     if (action === "start-narration-recording") {
       hideFileMenu();
+      // The record button keeps its "start" action until the recorder is running (microphone prompt, tracker
+      // start-up). A second press in that window means "cancel"; previously it was silently ignored.
+      if (narrationRecordingRuntime) {
+        void stopNarrationRecording();
+        return;
+      }
       void startNarrationRecording(target.dataset.sceneId);
       return;
     }
@@ -11328,51 +11354,69 @@ function toggleNarrationDecorationPreference() {
 // Intent: reset live follow pacing as one unit so scroll speed does not leak between scenes or sessions.
 function resetNarrationFollowTrackingRuntime() {
   cancelNarrationFollowPreviewFrame();
-  cancelNarrationFollowViewportPulse();
-  narrationViewportTracker?.reset();
+  cancelNarrationFollowScrollLoop();
+  narrationFollowScrollController?.reset();
   narrationReadingRateTracker?.reset();
   narrationFollowViewportMetricsCache.clear();
 }
 
-// Intent: keep follow scrolling moving between uneven ASR updates without inventing durable cursor state.
-function scheduleNarrationFollowViewportPulse() {
-  if (narrationFollowViewportPulseTimerId != null) {
+// Intent: render follow scrolling once per display frame so motion is continuous between uneven ASR updates.
+// The loop only applies what the scroll controller integrates; evidence enters through paceNarrationFollowViewport.
+function startNarrationFollowScrollLoop() {
+  if (narrationFollowScrollFrameId != null) {
+    return;
+  }
+  if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
     return;
   }
 
-  narrationFollowViewportPulseTimerId = window.setTimeout(() => {
-    narrationFollowViewportPulseTimerId = null;
-    const liveFollowSelection = state.narrationTakeSession?.status === "recording"
-      ? state.narrationTakeSession?.followSelection
-      : null;
-    if (
-      state.activePane !== "narration" ||
-      state.narrationFollowSettings?.followScrollEnabled === false ||
-      !liveFollowSelection
-    ) {
-      return;
-    }
-
-    const textarea = getEditorTextareaForScene(liveFollowSelection.sceneId);
-    const editorHost = resolveTextareaEditorHost(textarea);
-    if (!(textarea instanceof HTMLTextAreaElement) || !editorHost) {
-      return;
-    }
-
-    const displayFollowSelection = createDisplayNarrationFollowSelection(liveFollowSelection, textarea.value);
-    if (paceNarrationFollowViewport(editorHost, displayFollowSelection ?? liveFollowSelection)) {
-      scheduleNarrationFollowViewportPulse();
-    }
-  }, 120);
+  narrationFollowScrollFrameId = window.requestAnimationFrame(runNarrationFollowScrollFrame);
 }
 
-function cancelNarrationFollowViewportPulse() {
-  if (narrationFollowViewportPulseTimerId == null) {
+function runNarrationFollowScrollFrame(frameTimeMs) {
+  narrationFollowScrollFrameId = null;
+  const target = narrationFollowScrollTarget;
+  const codeframe = target?.codeframe;
+  // Stop conditions mirror the evidence gate: leaving the narration pane, disabling follow scroll, ending the
+  // take, or a rerender that replaced the codeframe all end the loop rather than scrolling a stale element.
+  if (
+    state.activePane !== "narration" ||
+    state.narrationFollowSettings?.followScrollEnabled === false ||
+    state.narrationTakeSession?.status !== "recording" ||
+    !(codeframe instanceof HTMLElement) ||
+    !codeframe.isConnected ||
+    !narrationFollowScrollController
+  ) {
     return;
   }
 
-  window.clearTimeout(narrationFollowViewportPulseTimerId);
-  narrationFollowViewportPulseTimerId = null;
+  // performance.now()-based frame time keeps integration monotonic; observe() uses the same clock.
+  const nowMs = Number.isFinite(frameTimeMs) ? frameTimeMs : performance.now();
+  const frame = narrationFollowScrollController.step({
+    currentScrollTop: codeframe.scrollTop,
+    nowMs,
+  });
+  if (frame.scrollTop != null) {
+    // "instant" is required: the codeframe's stylesheet sets scroll-behavior: smooth, so a plain scrollTop
+    // write (or behavior "auto") starts a browser smooth-scroll animation that the next frame restarts. That
+    // interaction also made the old 120 ms step planner look chunky. The controller already provides smoothness.
+    codeframe.scrollTo({ top: frame.scrollTop, behavior: "instant" });
+    narrationFollowScrollController.confirmApplied(codeframe.scrollTop);
+  }
+  if (frame.active) {
+    startNarrationFollowScrollLoop();
+  }
+}
+
+function cancelNarrationFollowScrollLoop() {
+  if (narrationFollowScrollFrameId == null) {
+    return;
+  }
+
+  if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+    window.cancelAnimationFrame(narrationFollowScrollFrameId);
+  }
+  narrationFollowScrollFrameId = null;
 }
 
 function cancelNarrationFollowPreviewFrame() {
@@ -11468,11 +11512,9 @@ function syncNarrationTakeSelectionPreview() {
       clearTextareaProjectionLayer(editorHost, MANUSCRIPT_PROJECTION_CHANNELS.NARRATION_FOLLOW);
     }
     if (state.narrationFollowSettings?.followScrollEnabled !== false) {
-      if (paceNarrationFollowViewport(editorHost, displayFollowSelection)) {
-        scheduleNarrationFollowViewportPulse();
-      }
+      paceNarrationFollowViewport(editorHost, displayFollowSelection);
     } else {
-      cancelNarrationFollowViewportPulse();
+      cancelNarrationFollowScrollLoop();
       narrationViewportTrackerLog.debug("viewport", "narration-follow.viewport-disabled", "Skipped narration follow viewport movement because follow scroll is disabled.", {
         sceneId: editorHost.sceneId,
         blockId: displayFollowSelection.blockId ?? "",
@@ -11553,8 +11595,10 @@ function getNarrationFollowViewportOffset(selection) {
   return resolveNarrationFollowViewportOffsets(selection).startOffset;
 }
 
+// Intent: feed one recognition result into the continuous scroll controller as evidence; the frame loop
+// (runNarrationFollowScrollFrame) owns the actual motion so bursty ASR events never become scroll jumps.
 function paceNarrationFollowViewport(editorHost, selection) {
-  if (!(editorHost?.textarea instanceof HTMLTextAreaElement) || !selection || !narrationViewportTracker) {
+  if (!(editorHost?.textarea instanceof HTMLTextAreaElement) || !selection || !narrationFollowScrollController) {
     return false;
   }
 
@@ -11568,83 +11612,96 @@ function paceNarrationFollowViewport(editorHost, selection) {
     text: editorHost.textarea.value,
     charactersPerLine,
   });
-  const body = editorHost.textarea.closest(".editor-document-body");
-  const bodyStyle = body instanceof HTMLElement ? window.getComputedStyle(body) : null;
-  const paddingTop = bodyStyle ? parseFloat(bodyStyle.paddingTop || "0") : 0;
-  const startOffset = getNarrationFollowViewportOffset(selection);
-  const visualLineIndex = resolveTextareaVisualLineIndexForOffset(editorHost, startOffset);
   const viewportOffsets = resolveNarrationFollowViewportOffsets(selection);
   const trackingEndOffset = viewportOffsets.endOffset;
-  const nowMs = Date.now();
+  // Steer by the newest spoken word. The tracking span can cover several recent words across a line break, and
+  // its start lagged the narrator by up to a few lines before the span shifted, which read as stall-then-lurch.
+  const followGeometry = resolveNarrationFollowGeometry(editorHost, codeframe);
+  let spokenLineTop;
+  let visualLineIndex;
+  if (followGeometry) {
+    spokenLineTop = followGeometry.topForOffset(trackingEndOffset);
+    visualLineIndex = Math.round((spokenLineTop - followGeometry.textareaContentTop) / lineHeight);
+  } else {
+    const body = editorHost.textarea.closest(".editor-document-body");
+    const bodyStyle = body instanceof HTMLElement ? window.getComputedStyle(body) : null;
+    const paddingTop = bodyStyle ? parseFloat(bodyStyle.paddingTop || "0") : 0;
+    visualLineIndex = resolveTextareaVisualLineIndexForOffset(editorHost, trackingEndOffset);
+    spokenLineTop = paddingTop + visualLineIndex * lineHeight;
+  }
   const narrationWordIndex = viewportMetrics.countWordsBeforeOffset(trackingEndOffset);
   const readingRate = narrationReadingRateTracker?.update({
     sceneId: editorHost.sceneId,
     wordIndex: narrationWordIndex,
     averageWordsPerLine: viewportMetrics.averageWordsPerLine,
-    nowMs,
+    nowMs: Date.now(),
   }) ?? null;
+  const maxScrollTop = Math.max(0, codeframe.scrollHeight - codeframe.clientHeight);
+  // Anchor the spoken line 42% down the viewport: enough read context above, enough lookahead below.
   const targetTop = Math.max(
     0,
     Math.min(
-      Math.max(0, codeframe.scrollHeight - codeframe.clientHeight),
-      paddingTop + visualLineIndex * lineHeight - codeframe.clientHeight * 0.42,
+      maxScrollTop,
+      spokenLineTop - codeframe.clientHeight * 0.42,
     ),
   );
-  const viewportCenterLineIndex = Math.max(
-    0,
-    Math.floor((codeframe.scrollTop + codeframe.clientHeight / 2 - paddingTop) / lineHeight),
-  );
-  const plan = narrationViewportTracker.planScroll({
+  // Same clock as requestAnimationFrame timestamps so drift and frame integration agree.
+  const snapshot = narrationFollowScrollController.observe({
     sceneId: editorHost.sceneId,
-    matchedLineIndex: visualLineIndex,
-    currentScrollTop: codeframe.scrollTop,
     targetScrollTop: targetTop,
-    viewportCenterLineIndex,
+    currentScrollTop: codeframe.scrollTop,
     lineHeight,
-    readingRateLinesPerMinute: readingRate?.linesPerMinute ?? null,
-    readingRateContext: readingRate,
-    nowMs,
+    linesPerMinute: readingRate?.linesPerMinute ?? 0,
+    maxScrollTop,
+    viewportHeight: codeframe.clientHeight,
+    nowMs: performance.now(),
   });
+  narrationFollowScrollTarget = {
+    sceneId: editorHost.sceneId,
+    codeframe,
+  };
 
-  if (!plan.shouldScroll) {
-    narrationViewportTrackerLog.debug("viewport", "narration-follow.viewport-noop", "Narration follow viewport did not need movement.", {
-      sceneId: editorHost.sceneId,
-      blockId: selection.blockId ?? "",
-      trackingStartOffset: selection.trackingStartOffset ?? null,
-      trackingEndOffset: selection.trackingEndOffset ?? null,
-      startOffset: selection.startOffset ?? null,
-      endOffset: selection.endOffset ?? null,
-      visualLineIndex,
-      currentScrollTop: codeframe.scrollTop,
-      targetScrollTop: targetTop,
-      viewportCenterLineIndex,
-      readingRate,
-      plan,
-    });
-    return false;
-  }
-
-  narrationViewportTrackerLog.debug("viewport", "narration-follow.viewport-scroll", "Applied narration follow viewport movement.", {
+  narrationViewportTrackerLog.debug("viewport", "narration-follow.viewport-evidence", "Observed narration follow viewport evidence.", {
     sceneId: editorHost.sceneId,
     blockId: selection.blockId ?? "",
     trackingStartOffset: selection.trackingStartOffset ?? null,
     trackingEndOffset: selection.trackingEndOffset ?? null,
-    startOffset: selection.startOffset ?? null,
-    endOffset: selection.endOffset ?? null,
     visualLineIndex,
-    scrollHeight: codeframe.scrollHeight,
-    clientHeight: codeframe.clientHeight,
     currentScrollTop: codeframe.scrollTop,
     targetScrollTop: targetTop,
-    viewportCenterLineIndex,
     readingRate,
-    plan,
+    controller: snapshot,
   });
-  codeframe.scrollTo({
-    top: plan.scrollTop,
-    behavior: "auto",
-  });
+  startNarrationFollowScrollLoop();
   return true;
+}
+
+// Intent: one measured mapping between manuscript offsets and the narration codeframe's scroll coordinates,
+// shared by the follow scroll target and the aligner's visible search range so they cannot disagree.
+function resolveNarrationFollowGeometry(editorHost, codeframe) {
+  const geometry = resolveTextareaWordGeometry(editorHost);
+  if (!geometry?.words?.length) {
+    return null;
+  }
+  // The textarea's content-box origin in the codeframe's scrolled content; word tops are relative to it.
+  const textareaContentTop = editorHost.textarea.getBoundingClientRect().top
+    - codeframe.getBoundingClientRect().top
+    + codeframe.scrollTop;
+  return {
+    ...geometry,
+    textareaContentTop,
+    topForOffset(offset) {
+      // The word containing (or last word before) the offset.
+      let low = 0;
+      let high = geometry.words.length - 1;
+      while (low < high) {
+        const middle = (low + high + 1) >> 1;
+        if (geometry.words[middle].startOffset < offset) low = middle;
+        else high = middle - 1;
+      }
+      return textareaContentTop + geometry.words[low].top;
+    },
+  };
 }
 
 function resolveNarrationVisibleTextRangeForScene(sceneId) {
@@ -11658,6 +11715,28 @@ function resolveNarrationVisibleTextRangeForScene(sceneId) {
   if (!(codeframe instanceof HTMLElement)) {
     return null;
   }
+
+  const followGeometry = resolveNarrationFollowGeometry(editorHost, codeframe);
+  if (followGeometry) {
+    const measuredRange = selectNarrationVisibleTextRangeFromWordGeometry({
+      words: followGeometry.words,
+      textLength: textarea.value.length,
+      viewportTop: codeframe.scrollTop - followGeometry.textareaContentTop,
+      viewportBottom: codeframe.scrollTop + codeframe.clientHeight - followGeometry.textareaContentTop,
+      lineHeight: followGeometry.lineHeight,
+    });
+    if (measuredRange) {
+      narrationFollowTrackerLog.debug("alignment", "narration-follow.viewport-range", "Resolved narration follow search viewport from measured word geometry.", {
+        sceneId,
+        scrollTop: codeframe.scrollTop,
+        clientHeight: codeframe.clientHeight,
+        visibleRange: measuredRange,
+      });
+      return measuredRange;
+    }
+  }
+
+  // Fallback (geometry unavailable): characters-per-line estimate, known to drift on long scenes.
 
   const { charactersPerLine, lineHeight } = getTextareaEditorHostWrapMetrics(editorHost);
   const body = textarea.closest(".editor-document-body");
@@ -11705,11 +11784,16 @@ function enrichNarrationSelectionDisplayLine(scene, selection) {
   }
 
   const textarea = getEditorTextareaForScene(scene.sceneId);
-  const offset = Number.isInteger(selection.startOffset)
-    ? selection.startOffset
-    : Number.isInteger(selection.caretOffset)
-      ? selection.caretOffset
-      : null;
+  // Live follow selections widen startOffset to the earliest read word (cumulative coverage), so labelling from
+  // it pinned "Tracking line N" to the paragraph start for the whole paragraph. The tracking span is the
+  // words being spoken now; armed take selections have no tracking span and keep using startOffset.
+  const offset = Number.isInteger(selection.trackingStartOffset)
+    ? selection.trackingStartOffset
+    : Number.isInteger(selection.startOffset)
+      ? selection.startOffset
+      : Number.isInteger(selection.caretOffset)
+        ? selection.caretOffset
+        : null;
   const displayLineNumber = textarea instanceof HTMLTextAreaElement && Number.isInteger(offset)
     ? getSceneEditorSelectionLineNumber(textarea, scene, offset)
     : null;
@@ -11752,9 +11836,8 @@ function resolveNarrationFollowMatchForTranscript({ transcript, runtime, speechS
     viewportRange,
   });
   const scene = getScene(follow?.followSelection?.sceneId ?? runtime?.selection?.sceneId ?? "");
-  const matchedSelection = follow?.followSelection
-    ? enrichNarrationSelectionDisplayLine(scene, follow.followSelection)
-    : null;
+  // Display line is resolved once, after merging; enriching before the merge computed the same label twice.
+  const matchedSelection = follow?.followSelection ?? null;
   const followSelection = matchedSelection
     ? enrichNarrationSelectionDisplayLine(scene, mergeNarrationFollowSelectionRange(scene, runtime?.followSelection, matchedSelection))
     : null;
@@ -17523,6 +17606,16 @@ function selectWorkspacePane(paneId) {
   }
   if (normalizedPaneId !== "narration") {
     state.narrationRecordingPreviewId = null;
+  }
+  // NF-D03: leaving the Narration pane ends an active or starting take. Follow is only rendered on that pane,
+  // so a take that kept recording elsewhere captured audio with no follow evidence and no visible controls.
+  // stopRecording saves a recording take and cancels one still waiting on microphone/recognizer start-up.
+  if (previousPaneId === "narration" && normalizedPaneId !== "narration" && narrationRecordingRuntime) {
+    narrationFollowTrackerLog.info("user-action", "narration-follow.take-stopped-on-pane-exit", "Stopped the narration take because the Narration pane was left.", {
+      nextPaneId: normalizedPaneId,
+      recordingId: narrationRecordingRuntime.recordingId ?? "",
+    });
+    void stopNarrationRecording();
   }
   state.keyboardShortcutSettingsWindowOpen = false;
   state.keyboardShortcutCaptureBehaviorId = "";

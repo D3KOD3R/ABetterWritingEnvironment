@@ -1,7 +1,10 @@
 // Intent: verify narration recording start/stop command sequencing stays outside app.js.
 import assert from "node:assert/strict";
 
-import { createNarrationRecordingCommandService } from "../apps/editor/public/features/narration/narration-recording-command-service.js";
+import {
+  createNarrationRecordingCommandService,
+  NARRATION_START_CANCELLED_MESSAGE,
+} from "../apps/editor/public/features/narration/narration-recording-command-service.js";
 
 export async function runNarrationRecordingCommandServiceTest() {
   const events = [];
@@ -128,4 +131,90 @@ export async function runNarrationRecordingCommandServiceTest() {
   });
   await missingSelectionService.startRecording("missing");
   assert.equal(session.trackerStatus, "Select a verse before starting a narration take.");
+
+  // Regression: Stop pressed while the microphone prompt is pending used to be ignored, and the take then
+  // started recording anyway. Start-up must cancel at its next ownership check and never start the recorder.
+  {
+    const startupEvents = [];
+    let startupRuntime = null;
+    let releaseMicrophone;
+    const microphoneGate = new Promise((resolve) => {
+      releaseMicrophone = resolve;
+    });
+    const startupService = createNarrationRecordingCommandService({
+      getRuntime: () => startupRuntime,
+      setRuntime: (value) => {
+        startupRuntime = value;
+      },
+      resolveSelection: () => ({ scene: { sceneId: "scene-1" }, selection }),
+      getProjectId: () => "project-1",
+      setSession: () => {},
+      createTimer: () => 1,
+      getUserMedia: async () => {
+        await microphoneGate;
+        return stream;
+      },
+      hasMicrophoneCapture: () => true,
+      hasMediaRecorder: () => true,
+      mediaRecorderConstructor: null,
+      createRecorder: () => {
+        startupEvents.push("recorder.create");
+        return { state: "inactive", start: () => startupEvents.push("recorder.start"), stop() {} };
+      },
+      createRecognition: () => {
+        startupEvents.push("speech.create");
+        return recognition;
+      },
+      updateSessionFromRuntime: (overrides = {}) => startupEvents.push(`session.refresh:${overrides.status ?? ""}:${overrides.trackerStatus ?? ""}`),
+      abortStart: async (_selection, error) => {
+        startupEvents.push(`abort:${error?.message ?? ""}`);
+        startupRuntime = null;
+      },
+      finalizeRecording: async () => startupEvents.push("finalize"),
+      nowMs: () => 36,
+    });
+    const starting = startupService.startRecording("scene-1");
+    await startupService.stopRecording();
+    assert.equal(startupRuntime.stopRequested, true);
+    releaseMicrophone();
+    await starting;
+    assert.deepEqual(startupEvents, [
+      "session.refresh:paused:Cancelling narration take...",
+      `abort:${NARRATION_START_CANCELLED_MESSAGE}`,
+    ]);
+  }
+
+  // Regression: a take aborted while the speech tracker is being created must not be resurrected by the
+  // late tracker result, and the orphaned recognizer must be stopped.
+  {
+    let lateRuntime = null;
+    let recognizerStopped = false;
+    const lateService = createNarrationRecordingCommandService({
+      getRuntime: () => lateRuntime,
+      setRuntime: (value) => {
+        lateRuntime = value;
+      },
+      resolveSelection: () => ({ scene: { sceneId: "scene-1" }, selection }),
+      getProjectId: () => "project-1",
+      setSession: () => {},
+      createTimer: () => 1,
+      getUserMedia: async () => stream,
+      hasMicrophoneCapture: () => true,
+      hasMediaRecorder: () => true,
+      mediaRecorderConstructor: null,
+      createRecorder: () => ({ state: "inactive", start() {}, stop() {} }),
+      createRecognition: async () => {
+        // Simulates the runtime being torn down (abort, scene change) while the tracker initializes.
+        lateRuntime = null;
+        return { start() {}, stop: () => { recognizerStopped = true; } };
+      },
+      updateSessionFromRuntime: () => {},
+      abortStart: async () => {},
+      finalizeRecording: async () => {},
+      nowMs: () => 36,
+    });
+    await lateService.startRecording("scene-1");
+    assert.equal(lateRuntime, null);
+    assert.equal(recognizerStopped, true);
+  }
 }

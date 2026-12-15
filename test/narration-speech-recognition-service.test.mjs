@@ -139,4 +139,37 @@ export function runNarrationSpeechRecognitionServiceTest() {
     "session.refresh",
   ]);
   assert.equal(createNarrationSpeechRecognitionService().createRecognition("take-1"), null);
+
+  // Fatal errors (e.g. Chrome's cloud recognizer unreachable) must not loop through restart, and must either
+  // hand over to a failover provider or tell the narrator live follow has stopped.
+  {
+    let fatalRuntime = { recordingId: "take-2", mediaRecorder: { state: "recording" }, trackerStatus: "" };
+    let starts = 0;
+    class FatalRecognition {
+      start() {
+        starts += 1;
+      }
+    }
+    const fatalService = createNarrationSpeechRecognitionService({
+      recognitionConstructor: FatalRecognition,
+      getRuntime: () => fatalRuntime,
+      applyRuntimePatch: (_id, patch) => {
+        fatalRuntime = { ...fatalRuntime, ...patch };
+      },
+    });
+    const withoutFailover = fatalService.createRecognition("take-2");
+    withoutFailover.onerror({ error: "network" });
+    withoutFailover.onend();
+    assert.equal(starts, 0, "no restart after a fatal error");
+    assert.equal(fatalRuntime.trackerStatus, "Browser speech unavailable (network); recording continues without live follow.");
+
+    const withFailover = fatalService.createRecognition("take-2");
+    withFailover.onProviderFailure = ({ error }) => ({
+      trackerStatus: `failed over after ${error}`,
+      runtimePatch: { speechProviderId: "local-sherpa-onnx" },
+    });
+    withFailover.onerror({ error: "service-not-allowed" });
+    assert.equal(fatalRuntime.trackerStatus, "failed over after service-not-allowed");
+    assert.equal(fatalRuntime.speechProviderId, "local-sherpa-onnx");
+  }
 }

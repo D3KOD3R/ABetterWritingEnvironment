@@ -16,6 +16,12 @@ function hasUsableFinalFollowSelection(runtime) {
     return false;
   }
 
+  // A follow match inside a paragraph the stored scene blocks do not describe carries a runtime-only block ID;
+  // keep the armed verse as the durable anchor instead.
+  if (selection.followDerivedBlock === true) {
+    return false;
+  }
+
   const confidence = Number(selection.confidence ?? runtime?.followMatch?.confidence);
   if (!Number.isFinite(confidence) || confidence < MIN_FINAL_FOLLOW_CONFIDENCE) {
     return false;

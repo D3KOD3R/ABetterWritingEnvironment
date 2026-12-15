@@ -92,6 +92,27 @@ export async function runNarrationRecordingFinalizationServiceTest() {
   assert.equal(lowConfidenceFollow.selection.blockId, "block-1");
   assert.equal(lowConfidenceFollow.finalRecord.blockId, "block-1");
 
+  // A confident follow match inside a text-derived (runtime-only) block must not become the durable anchor.
+  const derivedBlockFollow = await service.finalizeRuntime({
+    projectId: "project-1",
+    recordingId: "take-1d",
+    selection,
+    followSelection: {
+      ...selection,
+      blockId: "scene-1:follow-text-block-4",
+      confidence: 0.95,
+      wordFitRatio: 0.9,
+      matchedWordCount: 8,
+      followDerivedBlock: true,
+    },
+    startedAtMs: 1000,
+    transcript: "line",
+    mediaMimeType: "audio/webm",
+    mediaPath: "assets/audio/take-1d.webm",
+    chunks: [new Blob(["audio"])],
+  });
+  assert.equal(derivedBlockFollow.finalRecord.blockId, "block-1");
+
   const failedService = createNarrationRecordingFinalizationService({
     cleanupRuntime: () => {},
     saveMediaBlob: async () => {

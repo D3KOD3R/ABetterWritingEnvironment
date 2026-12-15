@@ -90,6 +90,16 @@ function formatSpeechPausedStatus(runtime) {
   return "Speech paused; waiting for transcript";
 }
 
+// Intent: Web Speech errors after which restarting cannot help (permission, missing cloud service, no device).
+// Restarting on these produced an error/end/restart loop while follow silently stopped moving.
+export const NARRATION_WEB_SPEECH_FATAL_ERRORS = Object.freeze([
+  "not-allowed",
+  "service-not-allowed",
+  "network",
+  "audio-capture",
+  "language-not-supported",
+]);
+
 function shouldRestartRecognition(runtime, recordingId) {
   const status = normalizeNarrationTakeStatusText(runtime?.trackerStatus);
   return runtime?.recordingId === recordingId
@@ -136,6 +146,7 @@ export function createNarrationSpeechRecognition(recordingId, {
   // Intent: keep Web Speech API setup replaceable while preserving narration tracker semantics.
   try {
     const recognition = new Recognition();
+    let fatalError = "";
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -207,22 +218,51 @@ export function createNarrationSpeechRecognition(recordingId, {
       });
     };
     recognition.onerror = (event) => {
+      const errorCode = normalizeNarrationTakeStatusText(event?.error) || "error";
+      const isFatal = NARRATION_WEB_SPEECH_FATAL_ERRORS.includes(errorCode);
       emitSpeechRecognitionDebug(
         logger,
         "narration-follow.speech-error",
         "Browser speech-recognition emitted an error.",
         {
           recordingId,
-          error: normalizeNarrationTakeStatusText(event?.error) || "error",
+          error: errorCode,
+          fatal: isFatal,
         },
       );
+      if (!isFatal) {
+        patchActiveRuntime({
+          trackerStatus: `Speech tracker ${errorCode}`,
+        });
+        return;
+      }
+
+      fatalError = errorCode;
+      // A composite provider (browser live + local cleanup) installs onProviderFailure to promote its local
+      // tracker. Without one, tell the narrator follow has stopped instead of showing a stale "listening".
+      let failover = null;
+      try {
+        failover = typeof recognition.onProviderFailure === "function"
+          ? recognition.onProviderFailure({ recordingId, error: errorCode })
+          : null;
+      } catch {
+        failover = null;
+      }
       patchActiveRuntime({
-        trackerStatus: `Speech tracker ${normalizeNarrationTakeStatusText(event?.error) || "error"}`,
+        trackerStatus: failover?.trackerStatus
+          || `Browser speech unavailable (${errorCode}); recording continues without live follow.`,
+        ...(failover?.runtimePatch ?? {}),
       });
     };
     recognition.onend = () => {
       const runtime = getRuntime();
       if (runtime?.recordingId !== recordingId) {
+        return;
+      }
+
+      if (fatalError) {
+        // The failure status (and any failover) was already applied in onerror; do not restart into the
+        // same error.
         return;
       }
 

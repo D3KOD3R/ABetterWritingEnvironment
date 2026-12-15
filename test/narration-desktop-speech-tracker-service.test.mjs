@@ -232,4 +232,132 @@ export async function runNarrationDesktopSpeechTrackerServiceTest() {
   assert.equal(await queueTracker.finalizeTranscript(), "queue cleanup");
   assert.equal(chunkFrames.some((frame) => frame.sequence === 3 && !frame.skipLiveDecode), true);
   assert.equal(logs.some((entry) => entry[1] === "narration-follow.local-audio-chunk-archived"), true);
+
+  await runCoalescingFailureAndPromotionCases();
+}
+
+// Shared fake bridge for the cases below: records every frame, lets a test hold the first live send open,
+// and can be switched into a failing mode to emulate a dead sidecar.
+function createFakeDesktopBridge({ failLiveFrames = false } = {}) {
+  const frames = [];
+  let releaseFirst = null;
+  return {
+    frames,
+    release: () => releaseFirst?.(),
+    client: {
+      async listProviders() {
+        return { ok: true, providers: [{ id: "local-sherpa-onnx", label: "Local sherpa-onnx Streaming", kind: "local-sherpa-onnx", availability: "ready" }] };
+      },
+      async startSession() {
+        return { ok: true, value: { ok: true, session: { id: "desktop-session" } } };
+      },
+      sendAudioFrame(frame) {
+        frames.push(frame);
+        if (failLiveFrames && !frame.skipLiveDecode) {
+          return Promise.resolve({ ok: false, error: new Error("sidecar offline"), value: { ok: false, message: "sidecar offline" } });
+        }
+        const snapshot = { ok: true, value: { transcriptSnapshot: { transcript: `heard ${frame.sequence}`, changedTranscript: "", isEndpoint: false } } };
+        if (frames.length === 1) {
+          return new Promise((resolve) => {
+            releaseFirst = () => resolve(snapshot);
+          });
+        }
+        return Promise.resolve(snapshot);
+      },
+      async stopSession() {
+        return { ok: true, value: { finalTranscript: "", transcriptSnapshot: null } };
+      },
+    },
+  };
+}
+
+async function runCoalescingFailureAndPromotionCases() {
+  // Normal-size chunks queued behind a busy sidecar are merged and decoded, not archived without decoding.
+  {
+    const bridge = createFakeDesktopBridge();
+    let runtime = { recordingId: "take-coalesce" };
+    const provider = createDesktopRealtimeSpeechTrackerProvider({
+      realtimeSpeechClient: bridge.client,
+      liveAudioFrameService: {
+        start({ onFrame }) {
+          onFrame({ sequence: 1, pcm16Base64: "AQ==", durationMs: 700, frameCount: 1 });
+          onFrame({ sequence: 2, pcm16Base64: "Ag==", durationMs: 700, frameCount: 1 });
+          onFrame({ sequence: 3, pcm16Base64: "Aw==", durationMs: 700, frameCount: 1 });
+          return { stop() {} };
+        },
+      },
+      getRuntime: () => runtime,
+      applyRuntimePatch: (_id, patch) => {
+        runtime = { ...runtime, ...patch };
+      },
+    });
+    const tracker = await provider.createTracker("take-coalesce", { stream: {} });
+    tracker.start();
+    bridge.release();
+    await tracker.finalizeTranscript();
+    assert.equal(bridge.frames.some((frame) => frame.skipLiveDecode), false, "no audio skipped live decode");
+    const merged = bridge.frames.find((frame) => frame.sequence === 3);
+    assert.equal(merged.pcm16Base64, "AgM=", "chunks 2 and 3 merged in order");
+    assert.equal(merged.durationMs, 1400);
+  }
+
+  // Repeated sidecar failures are surfaced to the narrator instead of looking like silence.
+  {
+    const bridge = createFakeDesktopBridge({ failLiveFrames: true });
+    let runtime = { recordingId: "take-fail" };
+    let emit = null;
+    const provider = createDesktopRealtimeSpeechTrackerProvider({
+      realtimeSpeechClient: bridge.client,
+      liveAudioFrameService: {
+        start({ onFrame }) {
+          emit = onFrame;
+          return { stop() {} };
+        },
+      },
+      getRuntime: () => runtime,
+      applyRuntimePatch: (_id, patch) => {
+        runtime = { ...runtime, ...patch };
+      },
+    });
+    const tracker = await provider.createTracker("take-fail", { stream: {} });
+    tracker.start();
+    for (let sequence = 1; sequence <= 3; sequence += 1) {
+      emit({ sequence, pcm16Base64: "AQ==", durationMs: 700 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.equal(runtime.trackerStatus, "Local speech tracker error: sidecar offline");
+  }
+
+  // A cleanup-only tracker ignores live snapshots until promoted, then drives follow.
+  {
+    const bridge = createFakeDesktopBridge();
+    let runtime = { recordingId: "take-promote" };
+    let emit = null;
+    const provider = createDesktopRealtimeSpeechTrackerProvider({
+      realtimeSpeechClient: bridge.client,
+      liveAudioFrameService: {
+        start({ onFrame }) {
+          emit = onFrame;
+          return { stop() {} };
+        },
+      },
+      getRuntime: () => runtime,
+      applyRuntimePatch: (_id, patch) => {
+        runtime = { ...runtime, ...patch };
+      },
+      resolveFollowMatch: () => ({ trackerStatus: "Following line 4", followSelection: { blockId: "b4" } }),
+      applyLiveTranscriptPatches: false,
+    });
+    const tracker = await provider.createTracker("take-promote", { stream: {} });
+    tracker.start();
+    emit({ sequence: 1, pcm16Base64: "AQ==", durationMs: 700 });
+    bridge.release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(runtime.liveTranscript, undefined, "cleanup-only tracker does not patch live transcript");
+    assert.equal(tracker.promoteToLive("network"), true);
+    emit({ sequence: 2, pcm16Base64: "Ag==", durationMs: 700 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(runtime.liveTranscript, "heard 2");
+    assert.equal(runtime.followSelection.blockId, "b4");
+  }
 }

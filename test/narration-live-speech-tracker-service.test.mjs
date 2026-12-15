@@ -108,4 +108,35 @@ export async function runNarrationLiveSpeechTrackerServiceTest() {
   compositeTracker.stop();
   assert.equal(await compositeTracker.finalizeTranscript(), "cleanup transcript");
   assert.deepEqual(compositeEvents, ["cleanup.start", "primary.start", "primary.stop", "cleanup.stop"]);
+
+  // Runtime failover: a fatal primary failure promotes the running cleanup tracker exactly once.
+  {
+    const promotions = [];
+    const primaryRecognizer = { start() {}, stop() {} };
+    const failoverProvider = createPrimaryLiveWithCleanupTrackerProvider({
+      primaryProvider: { id: "browser-web-speech", label: "Browser Web Speech", createTracker: () => primaryRecognizer },
+      cleanupProvider: {
+        id: "local-sherpa-onnx",
+        label: "Local sherpa-onnx Streaming",
+        kind: "local-sherpa-onnx",
+        createTracker: () => ({ start() {}, stop() {}, promoteToLive: (reason) => promotions.push(reason) > 0 }),
+      },
+    });
+    await failoverProvider.createTracker("take-4");
+    const failover = primaryRecognizer.onProviderFailure({ error: "network" });
+    assert.deepEqual(promotions, ["network"]);
+    assert.equal(failover.runtimePatch.speechProviderId, "local-sherpa-onnx");
+    assert.equal(failover.trackerStatus, "Browser Web Speech unavailable (network); following with Local sherpa-onnx Streaming.");
+    primaryRecognizer.onProviderFailure({ error: "network" });
+    assert.deepEqual(promotions, ["network"], "promotion happens once");
+
+    // No promotable cleanup tracker: report no failover so the recognizer shows its own failure status.
+    const bareRecognizer = { start() {} };
+    const bareProvider = createPrimaryLiveWithCleanupTrackerProvider({
+      primaryProvider: { id: "browser-web-speech", createTracker: () => bareRecognizer },
+      cleanupProvider: null,
+    });
+    await bareProvider.createTracker("take-5");
+    assert.equal(bareRecognizer.onProviderFailure({ error: "network" }), null);
+  }
 }

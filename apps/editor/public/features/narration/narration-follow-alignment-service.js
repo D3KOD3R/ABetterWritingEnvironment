@@ -182,6 +182,47 @@ export function createNarrationSceneBlockRanges(scene) {
   return ranges;
 }
 
+const SCENE_BLOCK_SEPARATOR = "\n\n";
+
+// Intent: align against the text the narrator actually sees. Stored scene.blocks can drift from editorText (a
+// real project had blocks joining to 7,173 characters against 9,176 of editorText), and block-derived offsets
+// then paint and scroll ~50 characters away from the spoken words and strand the aligner at block boundaries
+// that are not in the displayed text. When they disagree, rebuild follow ranges from editorText and keep the
+// stored block IDs wherever a paragraph's text still matches, so saved take anchors stay meaningful.
+export function resolveNarrationFollowBlockSource(scene) {
+  const blocks = Array.isArray(scene?.blocks) ? scene.blocks : [];
+  const editorText = typeof scene?.editorText === "string" ? scene.editorText : null;
+  const joined = blocks.map((block) => String(block?.text ?? "")).join(SCENE_BLOCK_SEPARATOR);
+  if (editorText === null || editorText === joined) {
+    return { scene, consistent: true };
+  }
+
+  const unusedBlocksByText = new Map();
+  for (const block of blocks) {
+    const key = String(block?.text ?? "");
+    if (!unusedBlocksByText.has(key)) unusedBlocksByText.set(key, []);
+    unusedBlocksByText.get(key).push(block);
+  }
+  const sceneId = typeof scene?.sceneId === "string" ? scene.sceneId : "scene";
+  let derivedCount = 0;
+  const followBlocks = editorText.split(SCENE_BLOCK_SEPARATOR).map((text, index) => {
+    const stored = unusedBlocksByText.get(text)?.shift();
+    if (stored) {
+      return { ...stored, text };
+    }
+    derivedCount += 1;
+    // Runtime-only identity for a paragraph the stored blocks do not describe.
+    return { blockId: `${sceneId}:follow-text-block-${index}`, text, followDerived: true };
+  });
+  return {
+    scene: { ...scene, blocks: followBlocks },
+    consistent: false,
+    storedBlockCount: blocks.length,
+    followBlockCount: followBlocks.length,
+    derivedBlockCount: derivedCount,
+  };
+}
+
 function getTranscriptTail(tokens) {
   if (!Array.isArray(tokens) || !tokens.length) {
     return [];
@@ -734,6 +775,9 @@ function createSelectionFromMatch({
     fuzzyMatchedWordCount: match.fuzzyMatchedWords,
     missedTranscriptWordCount: match.missedTranscriptWords,
     wordFitRatio: match.wordFitRatio,
+    // Set when the block exists only in the displayed text (stored blocks drifted); its ID is runtime-only and
+    // must never become a durable take anchor.
+    ...(blockRange.followDerived ? { followDerivedBlock: true } : {}),
   };
 }
 
@@ -1210,21 +1254,14 @@ export function createNarrationFollowAlignmentService({
 } = {}) {
   const blockRangeCache = new Map();
 
-  function getCachedBlockRanges(scene) {
-    const sceneId = typeof scene?.sceneId === "string" ? scene.sceneId : "";
-    if (!sceneId) {
-      return {
-        blockRanges: createNarrationSceneBlockRanges(scene),
-        cacheHit: false,
-      };
-    }
-
-    const cached = blockRangeCache.get(sceneId);
+  function getCachedBlockRanges(sourceScene) {
+    const sceneId = typeof sourceScene?.sceneId === "string" ? sourceScene.sceneId : "";
+    const cached = sceneId ? blockRangeCache.get(sceneId) : null;
     if (
       cached &&
-      cached.scene === scene &&
-      cached.editorText === scene.editorText &&
-      cached.blocks === scene.blocks
+      cached.scene === sourceScene &&
+      cached.editorText === sourceScene.editorText &&
+      cached.blocks === sourceScene.blocks
     ) {
       return {
         blockRanges: cached.blockRanges,
@@ -1232,11 +1269,29 @@ export function createNarrationFollowAlignmentService({
       };
     }
 
-    const blockRanges = createNarrationSceneBlockRanges(scene);
+    // Cache miss only: the consistency check joins every block, so it must not run per recognition event.
+    const blockSource = resolveNarrationFollowBlockSource(sourceScene);
+    if (!blockSource.consistent && logger && typeof logger.debug === "function"
+      && (typeof logger.isEnabled !== "function" || logger.isEnabled())) {
+      logger.debug("alignment", "narration-follow.block-text-mismatch", "Scene blocks disagree with editor text; following the displayed text.", {
+        sceneId,
+        storedBlockCount: blockSource.storedBlockCount,
+        followBlockCount: blockSource.followBlockCount,
+        derivedBlockCount: blockSource.derivedBlockCount,
+      });
+    }
+    const blockRanges = createNarrationSceneBlockRanges(blockSource.scene);
+    if (!sceneId) {
+      return {
+        blockRanges,
+        cacheHit: false,
+      };
+    }
+
     blockRangeCache.set(sceneId, {
-      scene,
-      editorText: scene?.editorText,
-      blocks: scene?.blocks,
+      scene: sourceScene,
+      editorText: sourceScene?.editorText,
+      blocks: sourceScene?.blocks,
       blockRanges,
     });
     if (blockRangeCache.size > 8) {

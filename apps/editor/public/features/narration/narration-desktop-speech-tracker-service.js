@@ -25,6 +25,55 @@ function findLocalSherpaProvider(providers) {
     : null;
 }
 
+// Intent: merge PCM chunks that queue up while the sidecar is busy instead of discarding them from live decode.
+// Dropping a queued chunk (the previous policy) handed the streaming decoder audio with holes in it, which
+// cost words and therefore follow evidence exactly when the machine was under load.
+export const DEFAULT_MAX_COALESCED_AUDIO_MS = 3000;
+// Intent: one failed request is noise; this many in a row means the local recognizer is not following.
+const SIDECAR_FAILURE_STATUS_THRESHOLD = 3;
+
+function decodeBase64Bytes(value) {
+  const binary = atob(String(value ?? ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function encodeBase64Bytes(bytes) {
+  let binary = "";
+  const blockSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += blockSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + blockSize));
+  }
+  return btoa(binary);
+}
+
+export function coalesceNarrationPcmFrames(earlier, later) {
+  if (!earlier) {
+    return later;
+  }
+  if (!later) {
+    return earlier;
+  }
+  const earlierBytes = decodeBase64Bytes(earlier.pcm16Base64);
+  const laterBytes = decodeBase64Bytes(later.pcm16Base64);
+  const merged = new Uint8Array(earlierBytes.length + laterBytes.length);
+  merged.set(earlierBytes, 0);
+  merged.set(laterBytes, earlierBytes.length);
+  return {
+    ...later,
+    pcm16Base64: encodeBase64Bytes(merged),
+    // Capture time is the start of the merged audio; sequence/flush metadata follow the newest chunk.
+    capturedAtMs: earlier.capturedAtMs ?? later.capturedAtMs,
+    durationMs: (Number(earlier.durationMs) || 0) + (Number(later.durationMs) || 0),
+    byteLength: merged.byteLength,
+    frameCount: (Number(earlier.frameCount) || 0) + (Number(later.frameCount) || 0),
+    coalescedChunkCount: (Number(earlier.coalescedChunkCount) || 1) + (Number(later.coalescedChunkCount) || 1),
+  };
+}
+
 function createTrackerStatus(provider) {
   return provider?.label
     ? `${provider.label} listening`
@@ -41,6 +90,7 @@ export function createDesktopRealtimeSpeechTrackerProvider({
   logger = null,
   maxInFlightFrames = 1,
   maxQueuedFrames = 1,
+  maxCoalescedAudioMs = DEFAULT_MAX_COALESCED_AUDIO_MS,
   applyLiveTranscriptPatches = true,
 } = {}) {
   return {
@@ -98,6 +148,11 @@ export function createDesktopRealtimeSpeechTrackerProvider({
       const pendingFrameSends = new Set();
       const pendingArchiveSends = new Set();
       let lastFinalTranscript = "";
+      // Cleanup-only trackers (paired with browser speech) can be promoted to drive follow at runtime when the
+      // primary live provider fails, so this is per-tracker state rather than the provider-level option.
+      let liveTranscriptPatchesEnabled = applyLiveTranscriptPatches;
+      let consecutiveFrameFailures = 0;
+      let lastFrameFailureMessage = "";
 
       const patchActiveRuntime = (patch) => {
         const runtime = getRuntime();
@@ -114,7 +169,7 @@ export function createDesktopRealtimeSpeechTrackerProvider({
         if (!transcript) {
           return;
         }
-        if (!applyLiveTranscriptPatches) {
+        if (!liveTranscriptPatchesEnabled) {
           return;
         }
         const runtime = getRuntime();
@@ -161,24 +216,53 @@ export function createDesktopRealtimeSpeechTrackerProvider({
             sessionId: desktopSession.id,
             ...frame,
           });
+          if (!response.ok || response.value?.ok === false) {
+            // Previously ignored: a dead sidecar looked identical to a quiet narrator.
+            recordFrameFailure(response.error?.message ?? response.value?.message ?? "Local speech request failed.");
+            return;
+          }
+          recordFrameSuccess();
           const speechSnapshot = response.value?.transcriptSnapshot;
-          if (response.ok && speechSnapshot?.transcript) {
+          if (speechSnapshot?.transcript) {
             applyTranscriptSnapshot(speechSnapshot);
           }
         } catch (error) {
-          emitDesktopSpeechTrackerDebug(
-            logger,
-            "narration-follow.local-audio-chunk-error",
-            "A local PCM chunk could not be processed by the desktop sidecar.",
-            {
-              recordingId,
-              sessionId: desktopSession.id,
-              errorMessage: error instanceof Error ? error.message : String(error ?? ""),
-            },
-          );
+          recordFrameFailure(error instanceof Error ? error.message : String(error ?? ""));
         } finally {
           inFlightFrames -= 1;
         }
+      }
+
+      function recordFrameFailure(errorMessage) {
+        consecutiveFrameFailures += 1;
+        lastFrameFailureMessage = normalizeNarrationTakeStatusText(errorMessage) || "Local speech request failed.";
+        emitDesktopSpeechTrackerDebug(
+          logger,
+          "narration-follow.local-audio-chunk-error",
+          "A local PCM chunk could not be processed by the desktop sidecar.",
+          {
+            recordingId,
+            sessionId: desktopSession.id,
+            consecutiveFrameFailures,
+            errorMessage: lastFrameFailureMessage,
+          },
+        );
+        // Only the tracker currently driving follow owns the visible status; a cleanup-only tracker must not
+        // overwrite the live provider's status, but its failures stay in the debug log above.
+        if (liveTranscriptPatchesEnabled && consecutiveFrameFailures === SIDECAR_FAILURE_STATUS_THRESHOLD) {
+          patchActiveRuntime({
+            trackerStatus: `Local speech tracker error: ${lastFrameFailureMessage}`,
+          });
+        }
+      }
+
+      function recordFrameSuccess() {
+        if (consecutiveFrameFailures >= SIDECAR_FAILURE_STATUS_THRESHOLD && liveTranscriptPatchesEnabled) {
+          patchActiveRuntime({
+            trackerStatus: "Local speech tracker recovered",
+          });
+        }
+        consecutiveFrameFailures = 0;
       }
 
       async function archiveFrame(frame, reason = "stale-live-chunk") {
@@ -252,12 +336,17 @@ export function createDesktopRealtimeSpeechTrackerProvider({
           return;
         }
 
-        if (queuedFrame) {
-          droppedFrames += 1;
-          archiveFrameInBackground(queuedFrame, "replaced-pending-live-chunk");
-        }
         if (maxQueuedFrames > 0) {
-          queuedFrame = frame;
+          const queuedDurationMs = Number(queuedFrame?.durationMs) || 0;
+          if (queuedFrame && queuedDurationMs + (Number(frame?.durationMs) || 0) > maxCoalescedAudioMs) {
+            // Sustained overload: the decoder is more than a few seconds behind. Keep cleanup audio complete
+            // (archive) but let live decoding skip ahead so follow does not trail further and further behind.
+            droppedFrames += 1;
+            archiveFrameInBackground(queuedFrame, "live-backlog-exceeded");
+            queuedFrame = frame;
+          } else {
+            queuedFrame = coalesceNarrationPcmFrames(queuedFrame, frame);
+          }
         } else {
           droppedFrames += 1;
           queuedFrame = null;
@@ -273,6 +362,8 @@ export function createDesktopRealtimeSpeechTrackerProvider({
             recordingId,
             sessionId: desktopSession.id,
             queued: Boolean(queuedFrame),
+            queuedDurationMs: Math.round(Number(queuedFrame?.durationMs) || 0),
+            coalescedChunkCount: queuedFrame?.coalescedChunkCount ?? 1,
             droppedFrames,
             maxInFlightFrames,
             durationMs: Math.round(Number(frame?.durationMs) || 0),
@@ -365,6 +456,22 @@ export function createDesktopRealtimeSpeechTrackerProvider({
         stop() {
           void finalizeTranscript();
         },
+        // Intent: let a primary-with-cleanup composite hand live follow to this local tracker when the primary
+        // live provider fails mid-take (for example browser speech losing its network service).
+        promoteToLive(reason = "") {
+          if (stopped) {
+            return false;
+          }
+          liveTranscriptPatchesEnabled = true;
+          emitDesktopSpeechTrackerDebug(
+            logger,
+            "narration-follow.local-sherpa-promoted",
+            "Promoted the local sherpa-onnx tracker to drive live narration follow.",
+            { recordingId, sessionId: desktopSession.id, reason },
+          );
+          return true;
+        },
+        isLiveCapable: () => !stopped && Boolean(audioFrameHandle),
         finalizeTranscript,
       };
     },

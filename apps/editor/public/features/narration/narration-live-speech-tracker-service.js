@@ -114,6 +114,28 @@ export function createPrimaryLiveWithCleanupTrackerProvider({
         }
       }
 
+      // Runtime failover: if the primary live provider fails fatally mid-take, promote the already-running
+      // local cleanup tracker to drive follow. Before this, a failed browser recognizer left follow frozen for
+      // the rest of the take even though a capable local recognizer was receiving the same audio.
+      let failedOver = false;
+      primaryTracker.onProviderFailure = ({ error = "" } = {}) => {
+        if (failedOver) {
+          return { trackerStatus: "", runtimePatch: null };
+        }
+        if (typeof cleanupTracker?.promoteToLive === "function" && cleanupTracker.promoteToLive(error)) {
+          failedOver = true;
+          return {
+            trackerStatus: `${primary.label} unavailable (${error || "error"}); following with ${cleanup.label}.`,
+            runtimePatch: {
+              speechProviderId: cleanup.id,
+              speechProviderLabel: cleanup.label,
+              speechProviderKind: cleanup.kind,
+            },
+          };
+        }
+        return null;
+      };
+
       return {
         start() {
           cleanupTracker?.start?.();
