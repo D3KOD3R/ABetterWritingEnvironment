@@ -64,7 +64,7 @@ The stored-block drift in RC3 is a **persistence data-integrity issue**. Follow 
 
 ## Verification so far
 
-- **Supervisor:** FULL 156/156 (`20261215T055615-ed6c`) before the final anchor-guard test additions. Re-run before commit.
+- **Supervisor:** FULL 156/156 (`20261215T055615-ed6c`) before the final anchor-guard test additions, then FULL 156/156 on the committed source (`20261215T090845-2ca7`).
 - **In-app smoke** (not an acceptance RUN): headless Chrome with a fake microphone and a scripted recognizer reading the scene verbatim at 160 wpm for 90 s, same scene and start point on both builds:
 
 | Metric | Base `20bc627` | This branch |
