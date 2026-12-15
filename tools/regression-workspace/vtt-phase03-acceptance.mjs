@@ -17,6 +17,7 @@ const scenario=option('--scenario') || 'segments';
 const retentionPolicy=option('--retention-policy') || 'manual-deletion', ramOnly=retentionPolicy==='ram-only';
 assert.ok(['ram-only','manual-deletion'].includes(retentionPolicy));
 const quick=args.includes('--stop-after-segments');
+const caseIds=[ramOnly?'WP05-RAM-ONLY':'WP05-RETAINED-AUDIO',scenario==='rollover'?'WP05-CONTINUOUS-ROLLOVER':'WP05-SILENCE-SEGMENTS'];
 if(!['segments','rollover'].includes(scenario)) throw new Error('Scenario must be segments or rollover');
 const runtimeRoot=option('--runtime-root') ? path.resolve(option('--runtime-root')) : null;
 if(args.includes('--install-runtime') && !runtimeRoot) throw new Error('--install-runtime requires an isolated --runtime-root');
@@ -153,6 +154,11 @@ try {
  const popup=context.waitForEvent('page');await page.locator('[data-action="open-vtt-workbench"]').click();observer=await popup;await observer.waitForLoadState();
  assert.equal((await page.evaluate(()=>window.__VTT_READ__())).view.active,true);
  await observer.locator('#telemetry').waitFor();
+ // Validate import compatibility while the CASE is still running; never fabricate a passing verdict.
+ await observer.locator('#evidence').setInputFiles({name:'wp05-running.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schemaVersion:1,runId:prepared.manifest.runId,cases:caseIds.map(id=>({id,status:'Running',observed:'CASE still executing'}))}))});
+ await observer.waitForFunction(()=>document.querySelector('#evidence-identity').textContent.startsWith('Imported local caller evidence'));
+ assert.match(await observer.locator('#cases').textContent(),/WP05-.*Running/);
+ result.checkpoints.push('Workbench imports retention-specific CASEs without claiming audio playback for text-only results');
  if(scenario==='rollover') {
    // Headless/background fake-device delivery is not guaranteed to advance at wall-clock rate.
    // The production cap remains sample-addressed; this bounded allowance changes only the CASE wait.
@@ -274,7 +280,7 @@ finally {
  if(prepared){const manifest=JSON.parse(await readFile(prepared.manifestPath,'utf8'));result.provenance={manifest:prepared.manifestPath,sourceCommit:manifest.gitHeadSha,sourceIdentityUnchanged:manifest.sourceIdentityUnchanged,runStatus:manifest.runStatus};if(manifest.sourceIdentityUnchanged!==true){result.status='failed';result.failure ||= 'Source identity changed during RUN';}}
  if(result.runs) for(const file of result.runs) {const m=JSON.parse(await readFile(file,'utf8'));assert.equal(m.sourceIdentityUnchanged,true);assert.equal(m.runStatus,'completed');}
  if(evidence){await writeFile(path.join(evidence,'phase03-acceptance.json'),JSON.stringify(result,null,2));
- const ids=quick?['WP05-RAM-RETAINED-COMPARISON']:scenario==='rollover'?['ASD-T06','ASD-T09','ASD-T11','ASD-T14','WB-T01','WB-T08']:['ASD-T02','ASD-T03','ASD-T06','ASD-T11','ASD-T13','ASD-T14','WB-T01','WB-T04','WB-T05','WB-T12'];
+ const ids=caseIds;
  await writeFile(path.join(evidence,'workbench-case-summary.json'),JSON.stringify({schemaVersion:1,runId:prepared.manifest.runId,sourceCommit:result.provenance?.sourceCommit,timestamp:new Date().toISOString(),inputMode:'Chrome deterministic fake microphone, real elapsed clock and pinned local Moonshine; physical device / OS sleep not tested',cases:ids.map(id=>({id,status:result.status==='passed'?'Pass':'Fail',preconditions:`Isolated RUN, ${scenario} fixture, local Moonshine`,expected:'Assertions in vtt-phase03-acceptance.mjs; fixture/device limits remain explicit',observed:result.failure || result.checkpoints.join('; '),evidence:path.join(evidence,'phase03-acceptance.json')}))},null,2));}
  console.log(JSON.stringify({status:result.status,failure:result.failure,evidence,manifest:prepared?.manifestPath,checkpoints:result.checkpoints}));
 }

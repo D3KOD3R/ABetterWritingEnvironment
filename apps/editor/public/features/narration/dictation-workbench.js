@@ -105,7 +105,8 @@ for(const id of ["wave","spectrum","markers"]) {
 }
 player.onplay=()=>{cancelAnimationFrame(animation);animate();};player.onpause=()=>cancelAnimationFrame(animation);player.onseeked=()=>{if(decoded&&(player.currentTime<rangeStart||player.currentTime>rangeStart+rangeLength)){ $("range-start").value=String(Math.min(player.currentTime,decoded.duration-.001));analyze();}positionPlayhead();};
 $("folder").onclick=()=>bridge.openFolder().catch(showError);$("refresh").onclick=()=>refreshDisk().catch(showError);$("analyze").onclick=()=>{try{analyze();}catch(error){showError(error);}};
-const caseIds=[...Array.from({length:15},(_,i)=>`ASD-T${String(i+1).padStart(2,"0")}`),...Array.from({length:12},(_,i)=>`WB-T${String(i+1).padStart(2,"0")}`)];
+// Text-only evidence is not playback acceptance; keep its caller-owned CASEs distinct.
+const caseIds=["WP05-RAM-ONLY","WP05-RETAINED-AUDIO","WP05-CONTINUOUS-ROLLOVER","WP05-SILENCE-SEGMENTS",...Array.from({length:15},(_,i)=>`ASD-T${String(i+1).padStart(2,"0")}`),...Array.from({length:12},(_,i)=>`WB-T${String(i+1).padStart(2,"0")}`)];
 function renderCases(cases=[]) {
   $("cases").replaceChildren();for(const id of caseIds){const value=cases.find(c=>c.id===id),row=document.createElement("div");row.className="case";row.textContent=`${id} · ${value?.status || "Not run"}${value?` · ${value.observed || "No observation supplied"} | Expected: ${value.expected || "Not supplied"} | Preconditions: ${value.preconditions || "Not supplied"} | Evidence: ${value.evidence || "Not supplied"}`:""}`;$("cases").append(row);}
 }
