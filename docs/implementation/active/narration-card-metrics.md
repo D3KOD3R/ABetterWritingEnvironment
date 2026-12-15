@@ -78,4 +78,6 @@ Scope: `apps/editor/public/features/narration/narration-recording-review-service
 | OT-10 | Low | Dead code: `renderMatchedManuscriptFallbackHTML` and `createManuscriptWordRecordsForLine` are never called. | review service |
 | OT-11 | Low | Accessibility: the waveform is a single button with no keyboard selection, and every transcript word is a separate button (hundreds of tab stops on long takes). | review render functions |
 
+**Proposal:** `narration-take-word-map.md` sets out the recommended timing register (TWM tickets), the engine comparison and the external project audit. It also traces OT-3 and the host crash to one cause: the whole-take base64 word-timing request.
+
 **Suggested repair direction (for discussion):** build one per-take word map at alignment time that links each transcript word to its audio time and manuscript offsets (reusing the Follow aligner). Drive selection, cursor, highlighting and re-record ranges from that map instead of linear proportions, and store it with the take. During playback, update only the cursor and highlight classes, without re-rendering. The same word map then supplies the per-take metrics in ND-08.
