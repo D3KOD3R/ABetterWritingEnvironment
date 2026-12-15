@@ -6,6 +6,8 @@
 
 ## WP-05 execution contract and amendment - 14 December 2026
 
+**Verification update, 15 December 2026:** final code `5e06cad7dc59ad0ad8a40e9457e559e1aa9ec499` passed FULL supervisor 155/155 (`20261215T022420-7a25`) and a 13-checkpoint real-model RAM-only RUN with cold restart. Earlier equivalent retained/RAM-only fixtures and their measured scopes are recorded in the [WP-05 report](narration-vtt-phase-03-report.md#wp-05-retention-and-resource-optimisation--15-december-2026). Physical acceptance is separate; temporary cleanup remains gated.
+
 The author-approved WP-05 amendment supersedes VTT-D04's default retention only. Dictation is a manuscript-writing feature; previously unset preferences default to RAM-only. Narration Follow remains banked. WP-05 prioritizes RAM-only production capture and shared persistent retention settings; automated removal remains gated by revision-bound manuscript durability and refinement acceptance.
 
 Ownership: retention preference is **app/machine** state in existing desktop speech settings, shared by User Settings and RHS. This baseline has no project-specific speech retention preference/override contract; none is invented. Capture policy, destination/anchor, final events and retries are **session/recovery** state. Retained recordings remain **semantic project** assets with existing project-relative references and Save As/reopen/relocation behavior. Historical recordings are never reinterpreted or removed by a default change.
@@ -184,7 +186,7 @@ The user's revised functional-dictation authorization supersedes the earlier pla
 - **Manuscript gate:** preview and explicit copy are permitted. Automatic insertion, D05 gestures and D12 history changes await the separately approved shared-history and durability implementation and Phase 3A, Phase 4 and Phase 3B integration gates. Provisional output never enters canonical text, exports or history.
 - **Isolation:** preserve Narration Follow's sherpa-onnx tracking, Whisper cleanup, recording and playback. Add only subpanel selection where needed. Keep domain/provider logic in the existing Node/TypeScript/audio service boundaries.
 - **Models:** prioritize official Moonshine Tiny Streaming English after runtime verification; whisper.cpp is the refinement candidate. Expose independent live/refinement assignments, no active narration-alignment assignment. Model presence and runtime readiness are separate facts. Pin revisions and verify authentic checksums; stage installs, support cancellation/retry and protect in-use managed files.
-- **Retention:** ordinary default remains delete-after-durable-text-save (D04), never delete-after-in-memory-transcript. Save Recording explicitly captures retain-until-manual-deletion for the session. Do not implement automatic cleanup before a reliable durability acknowledgement. FLAC mono 16 kHz normalized PCM16 remains the baseline; any temporary format requires an explicit proposal and honest encoding labels.
+- **Retention (historical Phase 03 contract; default superseded by WP-05):** ordinary default was delete-after-durable-text-save (D04), never delete-after-in-memory-transcript. Save Recording explicitly captures retain-until-manual-deletion for the session. Do not implement automatic cleanup before a reliable durability acknowledgement. FLAC mono 16 kHz normalized PCM16 remains the baseline; any temporary format requires an explicit proposal and honest encoding labels.
 - **Ownership:** installed models/runtime paths and microphone overrides are machine state; active capture/jobs are session state; completed session transcripts, timing metadata and recording references are semantic project data; recording bytes are project-owned assets. Route project mutation through ProjectPersistenceService, serialize relative references, and verify both bytes and durable registration. Save As/relocation must include the assets. No invented recording directory or package fallback.
 - **Timing:** retain source sample positions, capture epoch and frame sequence, resampling correspondence, stable utterance identity/revision/finality and model/runtime identity. Store only timing actually supplied or measured, with its source/granularity. Reject duplicate/stale results and never revise accepted finals.
 - **Acceptance:** deterministic offline tests plus actual local model inference are required. Mock results are not functional acceptance. Record real microphone, playback, reopen, offline, hardware and performance evidence only when exercised. Use controlled browser/persistence RUNs for project-durability claims.
@@ -249,7 +251,7 @@ In this document, **required** means an agreed decision or its necessary safety 
 | 01 | Model selection | Separate selected models for live STT, audio refinement and narration alignment, sharing installed model files. |
 | 02 | Dictation/refinement | Hybrid: insert live speech directly; optional manual, inactivity-triggered or background retranscription. Manual is the default; proposals always require acceptance. Portable retained audio. |
 | 03 | Review granularity | Whole-chunk and individual change acceptance/rejection, with direct editing. |
-| 04 | Audio retention | Default delete after finalised text is durably saved; optional retention until refinement acceptance or manual deletion. Configurable storage allowance and warnings. Minimal speech-quality capture. |
+| 04 | Audio retention | WP-05 amendment: default RAM-only; optional protected audio until durable text save, refinement acceptance plus durable save, or manual deletion. Temporary cleanup remains gated. Storage allowance/warnings remain required future work. Minimal speech-quality capture. |
 | 05 | Cursor interaction (revised) | In STT, one click moves the active mode's cursor; double-click switches editing/dictation mode at the clicked position. Separate logical editing and dictation anchors. Contextual onboarding tips. |
 | 06 | Viewport behaviour | Follow the active dictation cursor while dictating. Normal editing behaviour when microphone is off. |
 | 07 | Listening mode | Configurable continuous listening, silence-timeout shutdown or intelligent standby; standby default. |
@@ -348,13 +350,16 @@ Configurable listening: continuous, automatic shutdown after configurable silenc
 
 ### 5.3 Retention
 
-Three explicit policies with clear settings explanations:
+Four shared persistent policies, amended by WP-05:
 
-1. **Delete after transcription (default):** delete corresponding temporary audio only after stable text is durably committed; after deletion audio retranscription is unavailable. No extra approval for live content.
-2. **Retain until refinement accepted:** carry original audio and portable metadata with project; delete only after relevant accepted results are durably saved and no unresolved or protected segment still references the file. Rejection, cancellation or manual edit exclusion is not equivalent to acceptance; propose an explicit discard/cleanup path for never-accepted recordings, without surprise loss.
-3. **Retain until manually deleted:** user manages recordings and may reprocess as needed.
+1. **RAM-only (default):** bounded recognition/transport memory, no application-managed audio files or recording codec work. Final text uses native history and existing manuscript saves. Unrecognized speech and crash-lost audio cannot be recovered; no silent disk fallback.
+2. **Protected until manuscript durable save:** retain portable audio now; automated removal is **gated**, pending a revision-bound receipt corresponding to the original destination and final recognition events. A generic save or host acknowledgement is insufficient.
+3. **Retain until refinement acceptance and durable save:** retain portable audio now; automated removal is **gated**, pending accepted refinement, corresponding durability and resolved references. Rejection, cancellation or manual edit exclusion is not acceptance. Refinement execution remains deferred.
+4. **Retain until manually deleted:** retain audio for author-managed playback and future compatible reprocessing.
 
-Optional retention allowance per project, warnings near limit (80% proposed, configurable), actual disk usage and physical free space checks. Never silently discard pending or protected retained audio to fit an allowance. At limit, offer storage management, increased allowance or explicit switch to text-only dictation. If retention changes, existing recordings retain their policy unless explicitly migrated with informed confirmation. Automatic audio refinement must be disabled/unavailable for audio already discarded; explain prerequisites rather than silently changing retention. A user may choose retention even on a computer incapable of refinement.
+The two temporary intentions currently keep protected recordings indefinitely, as disclosed in settings. The host resolves/freezes the shared machine preference at arm and prevents changes through unresolved finalization/recovery. No existing project retention override contract was found in this baseline; none is invented. Historical recordings are unchanged.
+
+Still required, not delivered by WP-05: optional project storage allowance, warnings near limit (80% proposed, configurable), actual usage/free-space checks and safe storage management. Never silently discard pending/protected audio under resource pressure. Existing recordings retain their policy unless explicitly migrated with informed confirmation. Audio-based refinement must disclose available-audio requirements; never silently enable retention. Future contextual text refinement should use manuscript and stored context without requiring original audio.
 
 ### 5.4 Three independent chunk layers
 
@@ -504,14 +509,13 @@ These tickets are branch-local requirement records, not GitHub Issues. All 26 de
 
 ### VTT-D04 — Audio retention and deletion
 
-**Decision:** Approved in 26-question Grill Me session · **Implementation:** Not started / requires phase approval  
-**Proposed delivery:** Phase 4: audio retention/portability; Phase 5: refinement engine; Phase 6: refinement review
+**Decision:** Approved, default superseded by the author-approved WP-05 amendment. **Implementation:** RAM-only default and four shared persistent choices implemented/developer-verified; automated cleanup, revision receipts, quota/warnings and refinement execution remain gated/outstanding.
 
-**Requirement:** Default temporary audio removal only after durable live-text commit. Optional retain-until-refinement-acceptance or retain-until-manual-delete; quotas/warnings.
+**Requirement:** RAM-only creates no audio files. Explicit retention protects audio until a corresponding revision-bound manuscript receipt and, where applicable, accepted refinement permit removal; manual-deletion retention stays author-controlled. No deletion on inference, generic acknowledgement, failed/unrelated saves or unresolved references.
 
-**Acceptance evidence:** Failed save never triggers deletion; recording retention is explicit and portable; limit warnings occur without silent loss; text-only future refinement is distinguished from audio retranscription.
+**Acceptance evidence:** FULL 155/155 at `5e06cad`; actual local-model RAM-only/retained silence and rollover, protected save-failure retry, Save As and cold reopen passed at the sources recorded in the WP-05 report. No automated deletion is claimed tested or delivered. Physical WP-05 acceptance and quota/warning coverage remain outstanding.
 
-**Traceability:** Decision 04 in section 2; see detailed interaction, lifecycle, retention and test contracts in sections 3–11.
+**Traceability:** Decision 04 in section 2, section 5.3 and the WP-05 execution contract/report. WP-06 should establish verified receipts and safe cleanup; WP-07 should deliver contextual text refinement separately.
 
 ### VTT-D05 — Dual STT cursor and gestures
 

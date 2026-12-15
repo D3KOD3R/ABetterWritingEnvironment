@@ -268,3 +268,88 @@ Author presentation follow-up (4 December 2026): restored the original classical
 ### Author acceptance — 14 December 2026
 
 The author reported "Test looks good" and requested a push for review after testing source `a7e230d1cd27ac97b349f4b4af9c3ba51da5ad4d` in interactive RUN `20261214T124040Z-vtt-wp03-author-first-use-9f533b2c`. This records acceptance of the amended four-stage guided setup and restored classical microphone button with its colour and wording behaviour. Earlier pending statements describe their historical checkpoints. This acceptance does not establish exhaustive room-noise, device, endurance or unrelated WP-04 acceptance. The acceptance commit changes documentation only; the RUN records the tested source and local working-tree provenance.
+
+
+## WP-05 retention and resource optimisation - 15 December 2026
+
+WP-05A/B are implemented and developer-verified: RAM-only is the default production lifecycle, and both settings surfaces share four persistent retention choices. WP-05C preserves protected recordings; **automated cleanup remains gated**. Physical microphone/endurance acceptance and power measurement were not performed for WP-05. Earlier author acceptance above concerns WP-03, not this change.
+
+### Source authority and ownership
+
+The requested local and remote `feature/narration-vtt` both resolved to `af40f0ea3a19941c06640413b488167529a53f11`. Remote default HEAD observed at investigation was `c2867be` (not the implementation base). The original VTT worktree contained unrelated uncommitted application-data/persistence/settings work. Implementation used the isolated local branch/worktree `feature/narration-vtt-wp05` / `narration-vtt-wp05`, based on the exact requested SHA. The original worktree was preserved; no remote push, main merge, reset or rebase was performed.
+
+Final executable source: `5e06cad7dc59ad0ad8a40e9457e559e1aa9ec499`. This report/register closeout changes documentation only. Cohesive local commits cover the bounded RAM lifecycle (`0ec2595`), comparative RUNs (`48b7939`), progressive-save integration (`733f647`), model capabilities (`d8322b4`), protected publication ordering (`73c9a68`), recovery assertions (`25cbe43`), publication telemetry (`94832c8`), incomplete-speech messaging (`9d2bd3c`) and workbench CASE attribution (`5e06cad`).
+
+Retention preference is app/machine state in existing desktop speech settings. No supported project retention override contract exists in this baseline; no speculative project field or migration was added. Host-bound policy, original destination/anchor, pending final events and retries are session/recovery state. Explicitly retained recordings remain semantic project assets with the existing speech schema and relative paths. Historical recordings are not migrated or deleted. Save As copies retained assets; RAM-only saves/copies manuscript text without creating recording records. Machine settings remain outside portable packages.
+
+### Delivered behaviour and safeguards
+
+- Audio engine RAM-only sessions keep bounded recognition/transport state without accumulating accepted recording PCM. They skip recording encode, decode verification, recording checksums and publication. Transport integrity and duplicate-frame protection remain. Readiness, wizard, runtime probe, arm and segment start require FLAC only for retained audio.
+- Shared typed finalization distinguishes text-only from retained audio. Router/host retain identity, original anchors, final events, idempotent stop/ack retries, bounded backpressure, rollover and release ordering. No fake path, empty recording or project audio record is created for text-only completion.
+- Newly finalized RAM-only utterances use native manuscript transactions and existing verified project saving independently of audio segment completion. The shell permits this save reason without recursively stopping capture. Failed insertion/save remains pending for retry; no disk fallback is introduced. Retained mode preserves ordinary autosave and publishes protected bytes before speech metadata save, so a save failure cannot prevent audio publication.
+- User Settings and RHS offer RAM-only, protected until durable manuscript save, until refinement acceptance plus durable save, and manual deletion. Host validation freezes policy at arm and across successor segments; settings remain locked through unresolved finalization/recovery. Unset preferences default to RAM-only. Invalid values and attempted mid-session mutations are rejected.
+- Temporary choices explicitly disclose that cleanup is gated and currently keep protected audio indefinitely. Existing verified saves and host acknowledgements are not revision/event/destination-bound deletion receipts. No deletion is triggered by inference, failed/unrelated saves, rejected refinement, unresolved references or resource pressure. Quota/usage-warning gaps remain future requirements.
+- Capability metadata distinguishes live STT, contextual text refinement and secondary audio transcription, including input modality and retained-audio requirements. Moonshine remains live audio STT; Whisper is identified as secondary audio transcription with deferred execution. Incompatible live-model/policy requests are refused without silently enabling retention. No new inference runtime, refinement engine, Worldbuilding retrieval or Follow redevelopment was added.
+- RAM-only messaging explains that unrecognized speech and crash-lost audio cannot be recovered. Recognized pending text is recoverable only within existing session/save mechanisms. Workbench text-only completions say no audio asset is expected and expose bounded resource telemetry without reporting a missing recording.
+
+### Automated verification and controlled RUNs
+
+Final supervisor command: `npm run repo -- test --changed --base af40f0ea3a19941c06640413b488167529a53f11 --level affected`. Conservative escalation selected FULL: **155/155 passed**, report `20261215T022420-7a25`, source `5e06cad7dc59ad0ad8a40e9457e559e1aa9ec499`. Reports remain worktree-local under `.tools/reports/`; no separate canonical `npm test` run is claimed.
+
+Focused coverage includes 240 seconds of bounded mock RAM capture, frame retries, zero codec/publication work, readiness without FLAC, policy normalization/persistence/locking, inference failure without fallback, lost finalize/ack responses, pending-save retries without duplicate insertion, original destination rejection and manuscript persistence failures. Existing deterministic capture/deadline tests include the idle-release contract. No new real-time 300-second idle RUN was performed for WP-05; the short comparative CASE deliberately stops after segmentation, and the long CASE stops after rollover.
+
+All browser cases use disposable packages, the existing private runtime and installed model, and Chrome's fake microphone WAV. Real-model cases execute local Moonshine recognition; the native editor case uses a synthetic recognition backend to isolate delayed finals/caret/history. None is physical microphone acceptance. No runtime/model download was needed.
+
+Evidence root, relative to the external verification workspace: `regression-evidence/ABetterNovelAuthoringEnvironment/narration-vtt-wp05/<CASE>/<RUN>/`. Inspect `run-manifest.json`, `runtime-logs/log-session.json` and `manual-test-results/*acceptance.json` together. RUN lifecycle completion alone is not CASE acceptance. The manifest/runtime run ID, source SHA, source identity and process ID were checked for agreement; successful drivers recorded unchanged source identity.
+
+| CASE / result | RUN | Executed source |
+| --- | --- | --- |
+| RAM-only silence segments, 12 checkpoints | `20261214T174401Z-vtt-wp05-ram-only-segments-642bede0` | `733f64769f9afa322c3b83d8903b649cf7b4265c` |
+| Retained silence segments, 12 checkpoints | `20261214T174619Z-vtt-wp05-manual-deletion-segment-1beea9c8` | `733f64769f9afa322c3b83d8903b649cf7b4265c` |
+| Native editor/anchors/history, 5 checkpoints | `20261214T175129Z-vtt-wp04-editor-6ff44799` | `25cbe4376badbf72354d9df1c62074e8e04bc50a` |
+| Retained save-failure/retry regression, 17 checkpoints | `20261214T175425Z-vtt-native-manuscript-262fe532` | `9d2bd3c810c973c36c464aa64bd7bed6aac1fded` |
+| RAM-only continuous rollover, 11 checkpoints | `20261214T175622Z-vtt-wp05-ram-only-rollover-2725ed61` | `9d2bd3c810c973c36c464aa64bd7bed6aac1fded` |
+| Retained continuous rollover, 11 checkpoints | `20261215T021448Z-vtt-wp05-manual-deletion-rollove-58596c26` | `9d2bd3c810c973c36c464aa64bd7bed6aac1fded` |
+| Final RAM-only/workbench import, 13 checkpoints | `20261215T022650Z-vtt-wp05-ram-only-segments-b660c237` | `5e06cad7dc59ad0ad8a40e9457e559e1aa9ec499` |
+
+Each successful browser CASE links a fresh cold host/browser RUN after Save As/reopen. In table order: `20261214T174551Z-vtt-wp05-ram-only-cold-965abeb0`, `20261214T174817Z-vtt-wp05-manual-deletion-cold-34aef4b2`, `20261214T175206Z-vtt-wp04-cold-reopen-df4dbfc7`, `20261214T175551Z-vtt-cold-reopen-5e8a4d48`, `20261214T180130Z-vtt-wp05-ram-only-cold-ffb2b371`, `20261215T022011Z-vtt-wp05-manual-deletion-cold-97fcab35`, and `20261215T022839Z-vtt-wp05-ram-only-cold-3ca5a056`.
+
+Checks include native middle insertion, exact saved text, undo/redo, retained playback/decoded sample equality, Save As asset ownership, cold retention preference, explicit rearm and microphone/context/worklet release. The retained regression also covers protected bytes after injected package-save failure, retry registration, collapsed RHS and external-file preview without publishing another recording. The editor fixture exercises delayed final anchors and active caret clicks in a 34,930-character scene; 100 partial updates reused projection DOM in 16.3 ms scripting time (excludes rendering/recognition). Final RAM screenshot inspection confirmed native insertion, active capture and the locked RAM-only control.
+
+Diagnostic runs remain preserved: `20261214T174125Z-vtt-wp05-ram-only-segments-79530f68` exposed the shell's progressive-save stop recursion, corrected in `733f647`; `20261214T175256Z-vtt-native-manuscript-7534f192` exposed an overly narrow recovery-status assertion, corrected before the successful 17-checkpoint run. An intermediate supervisor run was invalidated by source changes during its RUN-provenance test; clean-source reruns passed. Workbench summary exports before `5e06cad` had incorrect/unsupported CASE labels; their raw acceptance data remains usable, but those exports are not claimed as valid playback/CASE acceptance. The final RUN imports supported WP05 CASEs with Running status while executing, then exports results after assertions; it does not fabricate a passing verdict.
+
+### Comparative resource measurements
+
+Both long runs used identical generated WAV SHA-256 `b180c4991973a9a562176da3712856918d7262d516105039ad0e0fb31abe082a`, derived from source fixture SHA-256 `e5a26b3d29e5b0bc8dbd72c11d16a3808a4ec0ac45b21f12a27d2a2fe5c5ae61`. Both first segments contain exactly 3,680,000 samples (230 seconds at 16 kHz), with contiguous rollover checked. Subsequent tail lengths differ because explicit Stop is driven by browser observation, not a shared sample boundary.
+
+| First 230-second segment / capture measure | RAM-only | Manual retention |
+| --- | ---: | ---: |
+| Recording PCM high-water, bytes | 0 | 7,360,000 |
+| Recording encode / verify / publish calls | 0 / 0 / 0 | 1 / 1 / 1 |
+| Encoding / verification time, ms | 0 / 0 | 484.2 / 433.6 |
+| Encoded audio bytes | 0 | 3,112,357 |
+| Segment finalization, ms | 419.8 | 1,333.7 |
+| Recognizer cumulative CPU time, ms | 165,390.6 | 180,203.1 |
+| Node host RSS high-water, bytes | 179,777,536 | 148,209,664 |
+| Capture queue high-water, samples | 63,040 | 83,520 |
+| First canonical manuscript text after arm, ms | 4,093 | 5,288 |
+| Renderer observation / task CPU, seconds | 249.18 / 38.87 | 251.68 / 28.18 |
+| Renderer heap start / end, bytes | 47,950,576 / 72,403,744 | 63,070,400 / 64,085,732 |
+
+The retained tail adds 225,577 encoded bytes and one encode/verify/publication: two original FLAC files total **3,337,934 bytes**, copied again by Save As. RAM-only produces zero audio files in original and copied packages. These are logical file sizes/publication counts, not physical operating-system write traffic. RAM tail finalization was 68.9 ms; retained tail 873.4 ms, with different tail lengths.
+
+The shorter equivalent pair at `733f647` has exactly 240,320 and 245,440 samples per segment in both policies. RAM finalization was 21.1/18.3 ms versus retained 777.8/785.0 ms. Retained PCM high-water was 480,640/490,880 bytes, codec work approximately 372-386 ms encoding plus 370-375 ms verification per segment, and audio files totaled 271,923 bytes. RAM recording PCM, codec work and audio bytes were zero. Queue high-water was 47,680 versus 60,480 samples.
+
+Short RUN process sampling (`process-resources.json`) took 20 observations at roughly two-second intervals from the manifest-owned host process tree. Node mean working set was 147,797,606 versus 147,674,931 bytes (RAM/retained); maximum observed working set was 163,926,016 versus 156,983,296, and reported process peak working set was 180,260,864 versus 181,170,176. Python child maximum observed working set was 194,330,624 versus 191,668,224 bytes. Child lifetimes/probes differ, so these samples are not a controlled sustained-model-memory comparison.
+
+Scope: host RSS excludes the Python recognizer and Chromium; recognizer CPU is adapter cumulative process CPU including startup/model work, not total-machine CPU. Renderer task CPU covers the observed browser interval and includes manuscript saving/workbench activity. Queue counts exclude the fixed 16,000-byte VAD ring and up-to-32,000-byte transport batch copy; the configured queue bound is 320,000 samples plus one triggering 320-sample frame. Recognition runtime context remains model-owned memory. No sustained unbounded recording-PCM growth was observed in RAM-only.
+
+**The demonstrated saving is audio-specific:** no retained recording buffer, codec finalization or audio files. These single-run timings do not prove total CPU or process-memory improvement: RAM-only had higher host RSS and renderer task CPU in the long pair. Browser saving, garbage collection and machine load differ. No power consumption was measured; no measured power-saving claim is made.
+
+### Remaining dependencies and recommendations
+
+WP-06 should establish an existing-persistence receipt binding project identity, destination generation, saved revision and corresponding final event/anchor transactions to each retained recording. Only then implement safe temporary cleanup, unresolved-reference checks, quota/warnings and explicit storage management. Test unrelated saves, Save As/project switches, failed readback, cancelled/rejected refinement and recovery before enabling deletion. Investigate coalescing verified RAM-only saves to reduce renderer work without weakening durability or inventing parallel persistence.
+
+WP-07 should implement contextual text refinement through declared capabilities and the existing provider boundary, using paragraph, chapter, manuscript, character, location and stored vocabulary context. Keep review/acceptance, native history and corresponding durable save explicit. Audio retranscription remains a separate optional capability requiring available retained/imported audio; never enable recording implicitly. Narration Follow stays banked.
+
+Outstanding acceptance: physical microphone/channel/noise/usability and long-session endurance on target hardware; OS sleep/power interruption; measured total resource impact across repeated controlled runs; and any new refinement/cleanup functionality. The verified RAM-only path intentionally has no crash-recoverable audio. No WP-05 physical acceptance or production deletion guarantee is inferred from developer fixtures.
